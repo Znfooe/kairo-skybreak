@@ -30,7 +30,11 @@ export function setupInput(flight: Flight, rotor: Rotor, reduce: MediaQueryList,
     repaint()
   }
   window.addEventListener('blur', reset)
-  document.addEventListener('pointerleave', reset)
+  // A touchscreen dispatches pointerleave as soon as the finger lifts. That
+  // is a release, not a loss of window focus: keep its angular momentum.
+  document.addEventListener('pointerleave', (event) => {
+    if (event.pointerType === 'mouse') reset()
+  })
   reduce.addEventListener('change', reset)
   fine.addEventListener('change', reset)
   window.addEventListener('pointermove', (e) => {

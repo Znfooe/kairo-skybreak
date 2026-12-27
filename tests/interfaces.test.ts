@@ -180,3 +180,29 @@ test('C02: cursor lags pointer, captured drag coasts, keyboard and click also ro
   expect(() => el('#missing')).toThrow('Missing element')
   vi.unstubAllGlobals()
 })
+
+test('C03: touch release followed by pointerleave keeps momentum; cancel clears it', () => {
+  vi.stubGlobal('matchMedia', () => media(false))
+  const rotor = new Rotor(),
+    drag = el('#drag')
+  const update = setupInput(new Flight(), rotor, media(), vi.fn())
+  drag.setPointerCapture = vi.fn()
+  Object.defineProperty(drag, 'offsetWidth', { value: 330 })
+  const touch = (type: string, target: EventTarget, x: number) => {
+    target.dispatchEvent(
+      new PointerEvent(type, { pointerType: 'touch', pointerId: 7, clientX: x, bubbles: true }),
+    )
+  }
+  touch('pointerdown', drag, 30)
+  touch('pointermove', drag, 110)
+  touch('pointerup', drag, 110)
+  touch('pointerleave', document, 110)
+  const release = rotor.yaw
+  update(50)
+  expect(rotor.yaw).toBeGreaterThan(release)
+  touch('pointerdown', drag, 110)
+  touch('pointermove', drag, 40)
+  touch('pointercancel', drag, 40)
+  expect(rotor.vx).toBe(0)
+  vi.unstubAllGlobals()
+})
