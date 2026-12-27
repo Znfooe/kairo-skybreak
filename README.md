@@ -1,14 +1,14 @@
 # ASTRA · 星轨档案
 
+[在线体验](https://astra-flight-archive.vercel.app/) · [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)
+
 单页互动短篇。4 章、28 个镜头和 3 条分支共用同一条连续时间轴，无后端、账号、API 密钥或运行时 CDN。插画和飞舰使用三份本地 WebP 纹理；标题、光谱扫描、运镜、行星表面和机械拆解都在浏览器里绘制。
 
 ## 运行与构建
 
 使用 Node.js 24 和 npm，在项目目录执行：
 
-```powershell
-$env:npm_config_cache = 'E:\Vibe\npm-cache'
-$env:TEMP = $env:TMP = 'E:\Vibe\Temp'
+```sh
 npm ci
 npm run dev
 ```
@@ -44,4 +44,13 @@ npm run dev
 
 `npm run lint`、`npm run check`、`npm audit`、`npm test`、`npm run build`。测试报告包含全部 src TypeScript 模块；GLSL 由实际 WebGL 环境单独验证，不计入 V8 覆盖率。静态文件不写服务端数据，可直接切回上个已验证的构建。首次交付之前为本地空树基线。
 
-Saira 字体与 Three.js 的许可文本位于 public。两幅场景纹理、飞舰素材及配乐为本项目制作，音频仅在用户操作后加载。
+## 许可
+
+本项目采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)，对应[上游 1.0 版原文](https://github.com/the-shop/mitnc/blob/8dea197056e82416279401cd7223d6ff8ad0f198/versions/MITNC-1.0/LICENSE)。这是有使用限制的源码可用许可（source-available），不是标准 MIT 许可，也不符合 [OSI 开源定义第 5 条](https://opensource.org/osd)。
+
+- 第 2 条明确排除 Anthropic, PBC、其关联方及条款定义的其他主体。它们未获授权抓取、训练、评估或以其他方式使用本项目。
+- 其他使用者可按许可使用、修改和分发作品。再分发时须保留版权及许可声明，并将第 2 条的限制传递给下游。独立用户选用工具的规则见第 2(c) 条。
+
+本项目的许可不替代第三方许可。[Saira 字体](public/saira-license.txt)、[Three.js](public/three-license.txt) 和 [GSAP](https://gsap.com/standard-license/) 等仍适用各自的条款。
+
+两幅场景纹理、飞舰素材及配乐为本项目制作，音频仅在用户操作后加载。
