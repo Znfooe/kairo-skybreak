@@ -1,0 +1,50 @@
+#ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+#stage.inking #ink { pointer-events: auto; touch-action: none; cursor: crosshair; }
+.inking :is(.topbar, .bottom) { z-index: 5; }
+.inking .hero { z-index: 4; }
+.inking :is(#lettering, #engine, #cosmos > :not(#worlds)) { opacity: .28; }
+.custom:has(#ink:hover:not([hidden])) #cursor { display: none; }
+.ink-tools:not([hidden]) {
+  position: absolute;
+  z-index: 4;
+  right: var(--edge);
+  top: calc(max(env(safe-area-inset-top), 4.6vh) + var(--height) + 14px);
+  display: flex;
+  align-items: center;
+  padding: 3px 6px;
+  color: #10131c;
+  background: #fbfdff;
+  border: 1px solid currentColor;
+  box-shadow: 3px 3px 0 var(--sun);
+  transform: skew(-4deg);
+}
+.ink-tools span { margin: 0 .8em; font-weight: 800; }
+.ink-tools button {
+  height: 44px;
+  min-width: 42px;
+  font-size: 13px;
+  padding: 0 .6em;
+  transform: skew(4deg);
+}
+.ink-tools [data-color]::before {
+  content: '';
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  border: 1px solid #151825;
+  background: var(--paint);
+}
+.ink-tools [aria-pressed=true]::before { outline: 2px solid; outline-offset: 2px; }
+.ink-tools button:disabled { color: #788493; cursor: default; }
+.ink-tools [data-ink]:enabled:hover { background: var(--ink); color: white; }
+@media (max-width: 480px) {
+  .ink-tools span { position: absolute; top: 100%; right: -4px; background: var(--ink); color: white; margin: 4px 0; padding: 5px 10px; }
+  .ink-tools button { min-width: 40px; padding: 0 .48em; }
+}

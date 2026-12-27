@@ -6,6 +6,14 @@ import { createCore } from './core'
 import { Flight, Rotor, composition, RenderBudget, advanceShot } from './motion'
 import { paintTitle, setupPages, wipe } from './pages'
 import { makeScene } from './stage'
+import { manualCamera } from './scrub'
+import { layers } from './layers'
+import { inkMode } from './ink'
+import { reel, transport } from './reel'
+import { LAST } from './chronicle'
+import { missions } from './routes'
+import { forge } from './kestrel'
+import './scenes.css'
 
 gsap.registerPlugin(ScrollTrigger)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)')
@@ -72,7 +80,10 @@ function start() {
   const beacon = el('#beacon'),
     scope = el('#scope')
   const inspector = el('#inspector')
-  const bar = el('.track span')
+  const showLayers = layers(rotor, invalidate)
+  const convert = forge(invalidate)
+  const mission = missions(invalidate)
+  const drawReel = reel([...images, el<HTMLImageElement>('#jet')])
   setupAudio()
 
   const budget = new RenderBudget()
@@ -90,7 +101,7 @@ function start() {
     w = stage.offsetWidth
     h = stage.offsetHeight
     fitBuffer()
-    frame = composition(w, h, position, reduce.matches)
+    frame = composition(w, h, transport(position).lens, reduce.matches)
     model.style.cssText = `left:${frame.modelX}px;top:${frame.modelY}px;width:${frame.size}px`
     core(rotor, frame.size)
     dirty = true
@@ -98,45 +109,47 @@ function start() {
   resize()
   new ResizeObserver(resize).observe(stage)
   let travel: gsap.core.Tween | undefined
+  const jumpMask = el('#jump')
   const cancel = () => {
+    jumpMask.hidden = true
     travel?.kill()
     travel = undefined
   }
-  const snap = ScrollTrigger.snapDirectional(1 / 3)
   const pin = ScrollTrigger.create({
     trigger: stage,
     start: 'top top',
-    end: () => `+=${Math.round(stage.offsetHeight * 3.75)}`,
+    end: () => `+=${Math.round(stage.offsetHeight * LAST * 0.82)}`,
     pin: true,
     invalidateOnRefresh: true,
     onUpdate: invalidate,
-    snap: {
-      snapTo: (value: number, trigger?: ScrollTrigger) =>
-        controller.cruise || travel ? value : snap(value, trigger?.direction ?? 0),
-      delay: 0.24,
-      inertia: false,
-      duration: { min: 0.18, max: 0.38 },
-      ease: 'power2.out',
-    },
   })
-
-  function stopSnap() {
-    // ScrollTrigger clears a completed tween with a numeric sentinel.
-    const tween = pin.getTween(true)
-    if (tween) tween.kill()
-  }
   let cue = -1
+  const handoff = () => {
+    cancel()
+    controller.cancel()
+  }
+  inkMode(handoff)
+  const progress = manualCamera(
+    stage,
+    () => position,
+    (p) => {
+      cue = p
+      window.scrollTo(0, pin.start + ((pin.end - pin.start) * p) / LAST)
+      ScrollTrigger.update()
+      invalidate()
+    },
+    handoff,
+  )
   const controller = director(
     rotor,
     reduce,
     invalidate,
     (p) => {
       cancel()
-      stopSnap()
       cue = p
-      window.scrollTo(0, pin.start + ((pin.end - pin.start) * p) / 3)
+      window.scrollTo(0, pin.start + ((pin.end - pin.start) * p) / LAST)
     },
-    () => active,
+    () => position,
   )
 
   function draw(ms: number, force = false) {
@@ -146,14 +159,15 @@ function start() {
     update(ms)
     if (overlay.open && !force) return
     const animated = controller.tick(ms)
-    const goal = cue < 0 ? pin.progress * 3 : cue
+    const direct = cue >= 0 || !!travel
+    const goal = cue < 0 ? pin.progress * LAST : cue
     cue = -1
     if (!reduced && !scene.hidden && budget.observe(ms)) fitBuffer()
-    const next = force || reduced ? goal : advanceShot(position, goal, ms)
+    const next = force || reduced || direct ? goal : advanceShot(position, goal, ms)
     const changed = next !== position || dirty || animated
     if (changed) {
       position = next
-      frame = composition(w, h, position, reduced)
+      frame = composition(w, h, transport(position).lens, reduced)
       if (active !== frame.chapter) {
         active = frame.chapter
         if (active !== 2) controller.close()
@@ -162,56 +176,120 @@ function start() {
       const sweep = reduced ? 0 : (1 - frame.opacity) * 115
       title.style.clipPath = `polygon(0 0,${115 - sweep}% 0,${100 - sweep}% 100%,0 100%)`
       inspector.style.opacity = actions.style.opacity = title.style.opacity = String(frame.opacity)
-      title.style.transform = reduced ? '' : `translate3d(${(active - position) * 12}%,0,0)`
+      title.style.transform = reduced ? '' : `translate3d(${(active - transport(position).lens) * 12}%,0,0)`
       actions.style.visibility = frame.opacity < 0.15 ? 'hidden' : 'visible'
-      bar.style.transform = `scaleX(${(position + 1) / 4})`
-      beacon.hidden = frame.tall || position > 0.12 || scene.hidden
-      model.hidden = frame.reveal === 0
-      model.style.opacity = String(frame.reveal)
-      model.style.transform = `translate(-50%,-50%) scale(${reduced ? 1 : 0.45 + frame.reveal * 0.55 + frame.warp * 0.67})`
+      progress(position)
+      beacon.hidden = frame.tall || position > 0.34 || scene.hidden
+      model.hidden = Math.abs(position - 14) >= 1.1
+      const labOpacity = transport(position).hub
+      model.style.opacity = String(labOpacity)
+      model.inert = labOpacity < 0.48
+      model.style.transform = `translate(-50%,-50%) scale(${reduced ? 1 : 0.68 + labOpacity * 0.32})`
     } else if (reduced) return
     if (!reduced) elapsed += ms / 1000
-    paint(frame, lens, reduced ? 0 : elapsed, controller.scan)
+    if (!jumpMask.hidden && jumpMask.style.opacity === '1') return
+    const state = transport(position)
+    const extra = showLayers(state.lens, reduced ? 0 : elapsed, lens, reduced, ms, controller.cruise)
+    const tint = state.target + extra[1] * Math.max(0, 1 - state.target)
+    if (state.a % 7 === 0 || state.b % 7 === 0 || state.a === 15 || state.a === 22 || state.a === 23)
+      paint(frame, lens, reduced ? 0 : elapsed, controller.scan, [extra[0], tint, extra[2], extra[3]])
+    const power = convert(position, ms, controller.cruise, reduced)
+    drawReel(position, w, h, reduced ? 0 : elapsed, lens, reduced, power)
+    mission(position, power, controller.cruise)
     if (controller.scan > 0) {
       scope.textContent = `SPECTRUM   //   X ${Math.round(((lens.x + 1) * w) / 2)}   Y ${Math.round(((lens.y + 1) * h) / 2)}`
     }
-    fly(reduced ? 0 : elapsed, lens, reduced ? frame.chapter : position)
-    if (!model.hidden && (changed || rotor.vx || rotor.vy)) {
-      core(rotor, frame.size, reduced ? 0 : (1 - frame.reveal) * 1.9, controller.model)
+    fly(reduced ? 0 : elapsed, lens, reduced ? frame.chapter : state.lens)
+    if (!model.hidden && (changed || rotor.vx || rotor.vy || !reduced)) {
+      const assembly = controller.model
+      const deployed = reduced ? assembly.spread : Math.max(assembly.spread, (1 - state.hub) * 1.42)
+      core(
+        rotor,
+        frame.size,
+        reduced ? 0 : (position - 14) * 1.65 + 0.29 * Math.sin(elapsed * 0.62) + lens.x * 0.28,
+        { spread: Math.min(1, deployed), focus: assembly.focus },
+        reduced ? 0 : elapsed,
+      )
     }
     dirty = false
   }
 
+  let resizeTimer = 0
+  let hold: number | null = null
+  function refit() {
+    hold ??= position
+    clearTimeout(resizeTimer)
+    resizeTimer = window.setTimeout(() => {
+      cancel()
+      ScrollTrigger.refresh()
+      resize()
+      if (!controller.cruise) {
+        const p = hold ?? position
+        window.scrollTo(0, pin.start + ((pin.end - pin.start) * p) / LAST)
+        ScrollTrigger.update()
+        cue = p
+      }
+      hold = null
+      invalidate()
+    }, 85)
+  }
+  window.addEventListener('resize', refit)
+  window.visualViewport?.addEventListener('resize', refit)
   window.addEventListener('wheel', cancel, { passive: true })
   window.addEventListener('touchstart', cancel, { passive: true })
+  function jump(index: number, exact = false) {
+    index = exact ? index : index * 7
+    cancel()
+    controller.cancel()
+    const y = pin.start + ((pin.end - pin.start) * index) / LAST
+    if (reduce.matches) {
+      window.scrollTo(0, y)
+      ScrollTrigger.update()
+      invalidate()
+      draw(0, true)
+    } else {
+      const start = scrollY
+      const pos = { y: start }
+      const distance = Math.abs(index - position)
+      const warp = distance > 3 && Math.abs(y - start) > 1
+      if (warp) {
+        jumpMask.hidden = false
+        jumpMask.style.opacity = '0'
+      }
+      travel = gsap.to(pos, {
+        y,
+        duration: 0.72 * Math.sqrt(Math.max(1, Math.abs(index - position))),
+        onComplete: () => {
+          jumpMask.hidden = true
+          travel = undefined
+        },
+        ease: 'power1.inOut',
+        onUpdate: () => {
+          window.scrollTo(0, pos.y)
+          if (warp) {
+            const t = (pos.y - start) / (y - start)
+            const radius = Math.min(1, Math.min(t, 1 - t) * distance * 1.4)
+            jumpMask.style.opacity = String(radius)
+            jumpMask.style.setProperty('--z', String(t))
+          }
+        },
+      })
+    }
+  }
   setupPages(
     () => active,
-    (index) => {
-      cancel()
-      controller.cancel()
-      stopSnap()
-      const y = pin.start + ((pin.end - pin.start) * index) / 3
-      if (overlay.open || reduce.matches) {
-        window.scrollTo(0, y)
-        ScrollTrigger.update()
-        invalidate()
-        draw(0, true)
-      } else {
-        const pos = { y: scrollY }
-        travel = gsap.to(pos, {
-          y,
-          duration: 0.65 * Math.max(1, Math.abs(index - active)),
-          onComplete: () => {
-            travel = undefined
-          },
-          ease: 'power2.inOut',
-          onUpdate: () => window.scrollTo(0, pos.y),
-        })
-      }
-    },
+    jump,
     reduce,
+    () => position,
   )
+  el('#ending').onclick = () => jump(LAST, true)
   ScrollTrigger.refresh()
+  const initial = Number(new URLSearchParams(location.search).get('shot'))
+  if (Number.isInteger(initial) && initial >= 1 && initial <= LAST + 1) {
+    cue = initial - 1
+    window.scrollTo(0, pin.start + ((pin.end - pin.start) * cue) / LAST)
+    ScrollTrigger.update()
+  }
   draw(0, true)
   gsap.ticker.add((_, dt) => draw(Math.min(160, dt)))
 }
@@ -227,7 +305,11 @@ async function boot() {
     line.style.transform = `scaleX(${loading.progress / 100})`
     percent.textContent = `${Math.round(loading.progress)}%`
   }
-  const requests = [...images.map((image) => image.decode?.()), document.fonts?.ready]
+  const requests = [
+    ...images.map((image) => image.decode?.()),
+    document.fonts?.ready,
+    el<HTMLImageElement>('#jet').decode?.(),
+  ]
   const pending = requests.map(async (request) => {
     try {
       await request
@@ -237,7 +319,7 @@ async function boot() {
     ready += 1
     if (ready <= requests.length)
       gsap.to(loading, {
-        progress: ready * 26,
+        progress: (ready * 78) / requests.length,
         duration: 0.32,
         ease: 'power2.out',
         overwrite: true,

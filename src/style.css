@@ -328,7 +328,7 @@ dd { text-align:right; font-weight:700; }
 }
 @media (max-width: 680px) {
   :root { --edge:5vw; --inset:6.5vw; }
-  .brand { font-size:19px; }
+  .brand { font-size:17px; }
   .tools { gap:.53em; }
   .menu, .dismiss { padding:0 1.45em; gap:.9em; }
   #sound { padding:0; width:var(--height); }
@@ -378,7 +378,7 @@ dd { text-align:right; font-weight:700; }
   #parts { gap:4px; }
   #chapters button { padding-block:1.4vh; }
 }
-@media (max-width:355px) {
+@media (max-width:411px) {
   .menu { padding:0; width:44px; font-size:0; }
   .topbar .brand { font-size:17px; }
   .burger { font-size:12px; }

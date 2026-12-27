@@ -54,11 +54,18 @@ function createScene(canvas: HTMLCanvasElement, assets: HTMLImageElement[]) {
     mist: loc('mist'),
     tall: loc('portrait'),
     time: loc('clockTime'),
+    edition: loc('edition'),
     orbit: loc('orbit'),
     optics: loc('optics'),
     focal: loc('focal'),
   }
-  return (c: Composition, mouse: Flight, time: number, scan = 0) => {
+  return (
+    c: Composition,
+    mouse: Flight,
+    time: number,
+    scan = 0,
+    extra: readonly [number, number, number, number] = [0, 0, 0, 0],
+  ) => {
     gl.viewport(0, 0, canvas.width, canvas.height)
     gl.uniform4fv(u.a, c.pilot)
     gl.uniform4fv(u.b, c.city)
@@ -68,6 +75,7 @@ function createScene(canvas: HTMLCanvasElement, assets: HTMLImageElement[]) {
     gl.uniform1f(u.mist, c.mist)
     gl.uniform1f(u.tall, +c.tall)
     gl.uniform1f(u.time, time)
+    gl.uniform4f(u.edition, ...extra)
     gl.uniform4f(u.orbit, c.space, c.approach, scan, c.warp)
     gl.uniform4f(u.optics, c.pulse, c.roll, c.aspect, c.reveal)
     gl.uniform2f(u.focal, c.focalX, c.focalY)
@@ -102,9 +110,16 @@ export function makeScene(
   })
   canvas.addEventListener('webglcontextrestored', start)
   start()
-  return (c: Composition, mouse: Flight, time: number, scan = 0) => {
-    if (render) return render(c, mouse, time, scan)
+  return (
+    c: Composition,
+    mouse: Flight,
+    time: number,
+    scan = 0,
+    extra: readonly [number, number, number, number] = [0, 0, 0, 0],
+  ) => {
+    if (render) return render(c, mouse, time, scan, extra)
     poster.classList.toggle('orbit-preview', c.space >= 0.5)
+    poster.classList.toggle('lab-preview', c.mist > 0.5 && c.space < 0.5)
     poster.style.filter = scan > 0.5 && c.space < 0.5 ? 'invert(1) hue-rotate(150deg)' : ''
     // Use the same projection even when WebGL is unavailable or the GPU resets.
     assets.forEach((image, i) => {

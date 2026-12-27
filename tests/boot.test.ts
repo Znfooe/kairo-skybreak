@@ -28,6 +28,7 @@ vi.mock('gsap/ScrollTrigger', () => ({
 }))
 vi.mock('../src/pages', () => ({ setupPages: stubs.bind, wipe: vi.fn(), paintTitle: stubs.paintTitle }))
 vi.mock('../src/stage', () => ({ makeScene: () => stubs.draw }))
+vi.mock('../src/ink', () => ({ inkMode: vi.fn() }))
 vi.mock('../src/core', () => ({ createCore: () => stubs.core }))
 vi.mock('../src/director', () => ({ director: stubs.cue }))
 vi.mock('../src/controls', () => ({
@@ -41,6 +42,7 @@ test('B01: bootstrap tolerates a missing texture, unlocks and dispatches frame u
     readFileSync('index.html', 'utf8'),
     'text/html',
   ).body.innerHTML
+  HTMLCanvasElement.prototype.getContext = vi.fn(() => null) as typeof HTMLCanvasElement.prototype.getContext
   const stage = document.getElementById('stage') as HTMLElement
   Object.defineProperties(stage, { offsetWidth: { value: 1280 }, offsetHeight: { value: 720 } })
   document.querySelectorAll('img').forEach((img, i) => {
@@ -62,7 +64,13 @@ test('B01: bootstrap tolerates a missing texture, unlocks and dispatches frame u
     }),
   )
   stubs.trigger.mockReturnValue(stubs.pin)
-  stubs.cue.mockReturnValue({ scan: 1, close: stubs.close, cancel: vi.fn(), tick: vi.fn() })
+  stubs.cue.mockReturnValue({
+    scan: 1,
+    model: { spread: 0, focus: [0, 0, 0] },
+    close: stubs.close,
+    cancel: vi.fn(),
+    tick: vi.fn(),
+  })
   stubs.tween.mockImplementation((target, options) => {
     Object.assign(target, options)
     options.onUpdate()
@@ -73,8 +81,8 @@ test('B01: bootstrap tolerates a missing texture, unlocks and dispatches frame u
   expect(stage.inert).toBe(false)
   const trigger = stubs.trigger.mock.calls[0][0]
   expect(trigger.pin).toBe(true)
-  expect(trigger.end()).toBe('+=2700')
-  expect(trigger.snap.snapTo(0.77)).toBe(1)
+  expect(trigger.end()).toBe('+=15941')
+  expect(trigger.snap).toBeUndefined()
   const [chapter, jump] = stubs.bind.mock.calls[0]
   const tick = stubs.ticker.mock.calls[0][0]
   expect(chapter()).toBe(0)
@@ -86,11 +94,9 @@ test('B01: bootstrap tolerates a missing texture, unlocks and dispatches frame u
   expect(stubs.input).toHaveBeenCalledTimes(32)
   expect(stubs.draw).toHaveBeenCalledTimes(paints)
   dialog.open = false
-  // After completing a native scroll snap GSAP uses 0, not always undefined.
-  stubs.pin.getTween.mockReturnValue(0)
   jump(1)
   stubs.tween.mock.calls.at(-1)?.[1].onComplete()
-  for (let i = 0; i < 24; i++) tick(0, 40)
+  for (let i = 0; i < 90; i++) tick(0, 40)
   expect(stubs.paintTitle).toHaveBeenLastCalledWith(1)
   stubs.media.matches = true
   jump(2)
@@ -100,14 +106,23 @@ test('B01: bootstrap tolerates a missing texture, unlocks and dispatches frame u
   tick(0, 16)
   expect(stubs.draw).toHaveBeenCalledTimes(count)
   const [, , invalidate, seek, active] = stubs.cue.mock.calls[0]
-  expect(active()).toBe(2)
-  const kill = vi.fn()
-  stubs.pin.getTween.mockReturnValue({ kill })
-  seek(3)
-  expect(kill).toHaveBeenCalledOnce()
+  expect(active()).toBeCloseTo(14)
+  seek(21)
   invalidate()
   tick(0, 16)
   expect(stubs.paintTitle).toHaveBeenLastCalledWith(3)
   expect(stubs.draw.mock.calls.at(-1)?.[0].space).toBe(1)
+  const orbitPaints = stubs.draw.mock.calls.length
+  seek(27)
+  tick(0, 16)
+  expect(stubs.draw.mock.calls.length).toBe(orbitPaints)
+  const beforeResize = stubs.trigger.mock.calls.length
+  vi.useFakeTimers()
+  stubs.pin.end = 2130
+  window.dispatchEvent(new Event('resize'))
+  vi.advanceTimersByTime(300)
+  expect(window.scrollTo).toHaveBeenLastCalledWith(0, 2130)
+  expect(stubs.trigger.mock.calls).toHaveLength(beforeResize)
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })

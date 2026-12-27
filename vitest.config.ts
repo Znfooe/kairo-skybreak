@@ -11,7 +11,7 @@ export default defineConfig({
         lines: 80,
         statements: 80,
         functions: 80,
-        'src/{motion,core,stage}.ts': { lines: 90 },
+        'src/{motion,core,stage,reel,kestrel,foundry}.ts': { lines: 90 },
       },
     },
   },

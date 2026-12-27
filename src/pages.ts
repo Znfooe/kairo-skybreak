@@ -1,5 +1,26 @@
 import { el } from './controls'
+import { label, LAST, story } from './chronicle'
+import { destinations, previewRoutes } from './routes'
 import { chapterStep } from './motion'
+
+const journal = [
+  [
+    '05:41 / 边境机场。KX-7 拔掉最后一根供能管。地勤拦在跑道中间，举起一张画着三条橙色斜线的纸。那是父亲教我们在无线电静默时说「一路顺风」的手势。',
+    '「小星，别照地图飞。地图上所有的路都指向三年前。听着，第三个音落下时，朝着没有影子的那朵云转向。」录音到这里断了，剩下九秒，全是风声。',
+  ],
+  [
+    '06:03 / 九号环线。雷达上没有任何活动目标，座舱外却有四架游隼与我并排飞行。它们机翼上的编号和我完全相同，只有尾焰比我慢了半拍。',
+    '「注意看窗外那趟列车，第二节车厢，靠左的窗户。有没有一个穿黄色雨衣的孩子？别吓着她。三年前的今天，你就是坐那趟车去机场的。」',
+  ],
+  [
+    '06:16 / 维修舱。外甲向十二个方向脱离，露出被烧黑的内环。锁销的位置夹着一枚旧硬币，上面刻了两个字母。小时候，我拿它和父亲打过赌。',
+    '「你赌的是星星会不会掉下来。我输了。这三年里，我不得不用一整个反应堆托住一颗星。现在，把硬币拔出来吧，我想听一听它落地的声音。」',
+  ],
+  [
+    '06:18 / 近地轨道。赤曜环带亮起第一盏灯，冰海观测站收到第二声哨响。黑洞边缘传来第三声。三条航线在导航台上同时打开，星图的边界开始后退。',
+    '「这里是天穹港调度台。游隼，你的降落请求已批准。」她犹豫了一秒，按下通话键：「替我留个位置。我想先看看，这次天亮能一直飞到哪里。」',
+  ],
+]
 
 const chapters = [
   {
@@ -68,10 +89,6 @@ export function paintTitle(index: number) {
   el('#kana').textContent = c.kana
   el('#role').textContent = c.title
   el('#read span').textContent = c.label
-  el('#current').textContent = `0${index + 1}`
-  el('#scroll').setAttribute('aria-label', index === 3 ? '返回首章' : '滚动至下一章')
-  el('#scroll span:last-child').textContent = index === 3 ? 'BACK TO TOP' : 'SCROLL TO EXPLORE'
-  el('#scroll svg').classList.toggle('up', index === 3)
   el('#auto').hidden = index === 2
   el('#explode').hidden = index !== 2
   el('#stage').dataset.page = String(index)
@@ -91,13 +108,36 @@ export function wipe(node: HTMLElement, enter: boolean, reduced: boolean) {
   }).finished
 }
 
-export function setupPages(current: () => number, jump: (index: number) => void, reduce: MediaQueryList) {
+export function setupPages(
+  current: () => number,
+  jump: (index: number, exact?: boolean) => void,
+  reduce: MediaQueryList,
+  position?: () => number,
+) {
   const dialog = el<HTMLDialogElement>('#overlay')
   const cursor = el('#cursor')
   const list = el('#chapters')
   const artwork = el<HTMLImageElement>('.art img')
   const detail = el('#archive')
   let busy = false
+  const catalogue = el('#shot-index')
+  const indexSwitch = document.createElement('button')
+  indexSwitch.className = 'index-switch'
+  indexSwitch.textContent = '展开全部 28 个镜头  ＋'
+  indexSwitch.type = 'button'
+  indexSwitch.onclick = () => {
+    catalogue.hidden = !catalogue.hidden
+    indexSwitch.textContent = catalogue.hidden ? '展开全部 28 个镜头  ＋' : '收起镜头目录  −'
+    if (!catalogue.hidden) catalogue.scrollIntoView({ block: 'nearest' })
+  }
+  for (const [i, [name, caption]] of story.entries()) {
+    const link = document.createElement('button')
+    link.type = 'button'
+    link.title = name
+    link.textContent = `${label(i)}  ${caption}`
+    link.onclick = () => close(i, true)
+    catalogue.append(link)
+  }
   const showArt = (i: number) => {
     artwork.dataset.art = String(i)
     artwork.hidden = i === 3
@@ -105,14 +145,17 @@ export function setupPages(current: () => number, jump: (index: number) => void,
     if (i !== 3)
       artwork.src = i === 2 ? el<HTMLCanvasElement>('#core').toDataURL() : i ? '/nexus.webp' : '/astra.webp'
   }
-  async function close(index?: number) {
+  async function close(index?: number, exact = false) {
     if (busy || !dialog.open) return
     busy = true
-    if (index !== undefined) jump(index)
     await wipe(dialog, false, reduce.matches)
     document.body.append(cursor)
     dialog.close()
     busy = false
+    if (index !== undefined) {
+      if (exact) jump(index, true)
+      else jump(index)
+    }
   }
   const items = chapters.map((c, i) => {
     const btn = document.createElement('button')
@@ -124,20 +167,46 @@ export function setupPages(current: () => number, jump: (index: number) => void,
     list.append(btn)
     return btn
   })
-  async function open(menu: boolean) {
+  const records = Array.from(document.querySelectorAll<HTMLButtonElement>('#records button'))
+  function showRecord(i: number, selection: number) {
+    const [log, transmission] = journal[i]
+    records.forEach((button, n) => {
+      button.setAttribute('aria-pressed', String(selection === n))
+    })
+    el('#archive p').textContent = [chapters[i].story, log, transmission][selection]
+    el('.art').dataset.zoom = String(selection)
+  }
+  records.forEach((button, n) => {
+    button.onclick = () => showRecord(current(), n)
+  })
+  const atlas = el('#paths')
+  Array.from(atlas.querySelectorAll('button')).forEach((b, i) => {
+    b.onclick = () => close(destinations[i], true)
+  })
+  async function open(menu: boolean, paths = false) {
     if (busy || dialog.open) return
     busy = true
     const i = current(),
       c = chapters[i]
     el('#page-title span:last-child').textContent = menu ? 'CHAPTERS' : `0${i + 1}  /  ${c.label}`
+    atlas.hidden = !paths
+    dialog.classList.toggle('routing', paths)
+    if (paths) {
+      el('#page-title span:last-child').textContent = '航线选择  /  FLIGHT PATHS'
+      previewRoutes()
+    }
+    list.after(indexSwitch)
+    indexSwitch.hidden = !menu
+    catalogue.hidden = true
+    indexSwitch.textContent = '展开全部 28 个镜头  ＋'
     list.hidden = !menu
-    detail.hidden = menu
+    detail.hidden = menu || paths
     items.forEach((button, n) => {
       if (i === n) button.setAttribute('aria-current', 'page')
       else button.removeAttribute('aria-current')
     })
     el('#archive h3').textContent = c.id
-    el('#archive p').textContent = c.story
+    showRecord(i, 0)
     el('#archive dl').innerHTML = c.specs.map(([field, v]) => `<dt>${field}</dt><dd>${v}</dd>`).join('')
     el('#continue span').textContent = i === 3 ? '回到起点' : '下一章'
     showArt(i)
@@ -147,6 +216,7 @@ export function setupPages(current: () => number, jump: (index: number) => void,
     await wipe(dialog, true, reduce.matches)
     busy = false
   }
+  el('#routes').onclick = () => open(false, true)
   el('#menu').onclick = () => open(true)
   el('#read').onclick = () => open(false)
   el('#dismiss').onclick = () => close()
@@ -157,12 +227,18 @@ export function setupPages(current: () => number, jump: (index: number) => void,
   }
   el('#beacon').onclick = () => jump(3)
   el('#home').onclick = () => jump(0)
-  el('#prev').onclick = () => jump(chapterStep(current(), -1))
-  el('#next').onclick = el('#scroll').onclick = () => jump(chapterStep(current(), 1))
+  function step(direction: number) {
+    if (!position) return jump(chapterStep(current(), direction))
+    const from = position()
+    const index = direction > 0 ? Math.floor(from + 0.015) + 1 : Math.ceil(from - 0.015) - 1
+    jump((index + LAST + 1) % (LAST + 1), true)
+  }
+  el('#prev').onclick = () => step(-1)
+  el('#next').onclick = el('#scroll').onclick = () => step(1)
   window.addEventListener('keydown', (e) => {
     if (dialog.open || e.altKey || e.ctrlKey || e.metaKey) return
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      jump(chapterStep(current(), e.key === 'ArrowRight' ? 1 : -1))
+      step(e.key === 'ArrowRight' ? 1 : -1)
     }
   })
 }

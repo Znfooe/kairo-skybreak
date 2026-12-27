@@ -1,4 +1,5 @@
 import { Euler, IcosahedronGeometry, Matrix4, PerspectiveCamera, Vector3 } from 'three'
+import { foundry } from './foundry'
 import type { Rotor } from './motion'
 
 const tau = 2 * Math.PI
@@ -118,7 +119,14 @@ export function createCore(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')
   if (!ctx) throw Error('2D renderer unavailable')
   const project = mechanism()
-  return (rotor: Rotor, size: number, turn = 0, state: Assembly = { spread: 0, focus: [0, 0, 0] }) => {
+  let gpu: ReturnType<typeof foundry> | null = null
+  return (
+    rotor: Rotor,
+    size: number,
+    turn = 0,
+    state: Assembly = { spread: 0, focus: [0, 0, 0] },
+    time = 0,
+  ) => {
     const res = Math.min(1500, Math.round(size * Math.max(1.5, devicePixelRatio)))
     if (canvas.width !== res || canvas.height !== res) canvas.width = canvas.height = res
     const k = res / 2
@@ -151,6 +159,13 @@ export function createCore(canvas: HTMLCanvasElement) {
       ctx.lineTo(0.725, 0.61)
       ctx.stroke()
       ctx.setLineDash([])
+    }
+    if (gpu === null) gpu = typeof WebGL2RenderingContext === 'undefined' ? undefined : foundry()
+    const render = gpu?.(res, rotor.pitch + turn * 0.45, rotor.yaw - turn, state, time)
+    if (render) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.drawImage(render, 0, 0)
+      return
     }
     const faces = project(rotor.pitch + turn * 0.45, rotor.yaw - turn, state)
     const focus = state.focus[0] + state.focus[1] + state.focus[2]

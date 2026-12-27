@@ -10,6 +10,7 @@ uniform vec4 optics; // shutter, roll, aspect, deployment
 uniform vec2 focal;
 uniform float dispersion, blend, mist, portrait, clockTime;
 
+uniform vec4 edition; // continuous travel, observatory target, shutter speed, elapsed
 uniform vec4 orbit; // space blend, orbit approach, multispectral sweep, warp
 // PLANET
 
@@ -47,9 +48,67 @@ vec3 lens(sampler2D art, vec2 pos, vec2 shift) {
   return rgb;
 }
 
+// Conservation of perspective: the rails are drawn in inverse distance,
+// carrying the eye through a shaft and into the open reactor chamber.
+vec3 shaft(vec2 xy, float travel, float phase, float clock) {
+  float d = max(.028,length(xy));
+  float a = atan(xy.y,xy.x+.000001);
+  float id = floor((a+3.15)*80.);
+  float seed = plHash(vec2(id,14.5));
+  float z = .33/d + travel * 8.;
+  float head = fract(z * (.42+.7*seed)+seed*60.);
+  float wire = smoothstep(.89,.985,cos(a*220.)) * smoothstep(.48,.82,head);
+  float gate = smoothstep(.96,1.,cos(z*7.4+a*.0));
+  float strut = pow(max(0.,cos((a+.06*clock)*16.)),24.);
+  vec3 paint = mix(vec3(.075,.77,1.),vec3(1.,.19,.035),step(.74,seed));
+  vec3 c = vec3(.009,.035,.09) + (wire*2. + strut*.4)*paint;
+  c += vec3(.72,.92,1.)*gate*step(.18,cos(a*8.))*phase;
+  c += vec3(.07,.43,.98)*(.067/(d+.045));
+  return c*smoothstep(.017,.15,d)+vec3(.64,.92,1.)*exp(-d*15.);
+}
+
+vec3 drydock(vec2 q, float t, float intro) {
+  vec2 f=q+.015*pointer;
+  float r=length(f);
+  float a=atan(f.y,f.x+.000001);
+  vec2 grid=abs(fract(f*16.+.5)-.5);
+  vec2 minor=abs(fract(f*80.+.5)-.5);
+  float trace=1.-smoothstep(.002,.017,min(grid.x,grid.y));
+  float cross=1.-smoothstep(.016,.028,max(grid.x,grid.y));
+  vec3 cyan=vec3(.26,.84,1.);
+  vec3 c=vec3(.021,.056,.098)+cyan*(.05*trace+.22*cross+.018*step(min(minor.x,minor.y),.05));
+  c+=vec3(.03,.12,.18)*exp(-r*3.);
+  float band=plTrack(r-.395,.00065,.001)+plTrack(r-.384,.00039,.001);
+  float mark=plTrack(r-.365,.008,.001)*step(.85,cos(a*192.+t));
+  float fan=plTrack(r-.369,.0017,.001)*step(.68,cos(a*9.+t*.32));
+  float amber=plTrack(r-.401,.0022,.0008)*step(.81,cos(a*4.-t*.3));
+  c+= cyan*(band*.42+mark*.33+fan*.96) + vec3(1.,.27,.04)*amber;
+  c+= vec3(.94,.3,.04) * exp(-r*7.)*(.28+intro);
+  return c;
+}
+
+vec3 singularity(vec2 p, float t, vec3 stars) {
+  vec2 disk=mat2(.946,.325,-.325,.946)*p;
+  float d=length(p);
+  float inner=length(disk*vec2(1.,2.3));
+  float bend=max(0.,1.43-abs(disk.x));
+  float h=disk.y+.59*bend*bend;
+  float beam=exp(-abs(h)*11.)*.94+exp(-abs(disk.y)*27.)*1.7;
+  float flicker=plNoise(vec2(inner*42.,atan(p.y,p.x+.00001)*5.+t*.48));
+  vec3 gold=mix(vec3(.88,.084,.015),vec3(1.,.86,.47),flicker);
+  vec3 result = stars*.51+gold*beam*exp(-inner*.22)+gold*(.19/max(.04,abs(d-.81)))*.48;
+  result=mix(vec3(.002,.005,.015),result,smoothstep(.762,.785,d));
+  return result+vec3(1.,.72,.37)*exp(-abs(d-.79)*151.)+gold*exp(-abs(disk.y-.06)*66.);
+}
+
 void main() {
   vec2 scale = vec2(optics.z,1.);
-  vec2 ray = (uv - focal) * scale;
+  float travel = edition.x;
+  float burst = edition.z * max(0.,1.-abs(fract(travel)-.5)*2.);
+  float row = floor(uv.y*105.);
+  float torn = plHash(vec2(row,floor(clockTime*17.)));
+  float tear = (torn-.5)*step(.86,torn)*burst;
+  vec2 ray = (uv - focal + vec2(tear*.085,0.)) * scale;
   float radius = length(ray);
   float speed = optics.x * optics.x;
   float angle = optics.y * (1. + smoothstep(.0, .82, radius) * .6);
@@ -62,10 +121,15 @@ void main() {
   float depth = 1. - smoothstep(.18,.52,length(d));
   vec2 offset = pointer * vec2(.009,.014);
   a += offset * (.35 + 1.18 * depth);
+  vec2 drift = vec2(sin(clockTime*.68),sin(clockTime*.85));
+  a += drift*vec2(.0036,.0053)*(.54+depth);
+  b += drift*vec2(.0029,.0036);
+  // A slow dolly towards the pilot follows even very short wheel inputs.
+  a += (vec2(.697,.298)-a)*.41*smoothstep(0.,.137,travel)*(1.-smoothstep(.155,.43,travel));
   // Wind ripples the silk and hair tips but leaves the face registered.
   float silk = smoothstep(.68,.82,a.y) * (1. - smoothstep(.19,.54,a.x));
   float hair = smoothstep(.82,1.,a.x) * (1. - smoothstep(.45,.65,a.y));
-  a.y += (.005 * silk + .003 * hair) * sin(clockTime * 1.55 + a.x * 20.);
+  a.y += (.011 * silk + .006 * hair) * sin(clockTime * 1.55 + a.x * 20.);
   b += offset * (.5 + b.x * b.x + b.y * .25);
 
   vec2 shift = vec2(.0042,.0013) * dispersion;
@@ -86,7 +150,7 @@ void main() {
   rgb = mix(rgb, ice, haze);
   if (blend < 1.) {
     vec3 ui = sight(rgb,a);
-    if (portrait < .5 && length(uv-vec2(.318,.17)) < .162) {
+    if (portrait < .5 && length(uv-vec2(.318,.17)-drift*.013) < .162) {
       vec2 m = ((uv-vec2(.318,.17))*scale + pointer * .009) / .046;
       m = mat2(.946,.325,-.325,.946) * m;
       float d = length(m);
@@ -100,13 +164,36 @@ void main() {
       ui=mix(ui,moon,1.-smoothstep(.97,1.02,d));
       if(m.y>=0.)ui=mix(ui,mix(vec3(.08,.13,.23),vec3(1.),step(d,1.)),halo*.78);
     }
+    vec2 visor=(a-vec2(.696,.300))*vec2(1.78,1.);
+    float glint=exp(-abs(visor.y+.29*visor.x)*650.-length(visor)*34.);
+    ui+=vec3(.06,.68,.99)*glint*pow(max(.0,sin(clockTime*1.37)),6.);
     rgb = mix(rgb,ui,1.-max(blend,speed));
   }
   float shade = smoothstep(.705,.986,uv.y) * smoothstep(.43,.73,uv.x);
   rgb = mix(rgb,vec3(.012,.033,.084), .74 * shade * (1. - portrait));
-  rgb = mix(rgb, ice, mist * .945);
+  vec2 axis=vec2(mix(.56,.5,portrait),mix(.48,.305,portrait));
+  vec2 q=(uv-axis)*scale;
+  if (mist>0. && orbit.x<1.) {
+    rgb=mix(rgb,drydock(q,clockTime,optics.x),mist);
+  }
+  if (speed>.001 && travel>1.) {
+    float strength=pow(speed,1.85);
+    rgb=mix(rgb,shaft(q,travel,1.-orbit.w,clockTime),strength);
+  }
   if (orbit.x > 0.) {
     vec3 stars = orbitalView(uv + warped * orbit.w * .045, optics.z, pointer, clockTime, orbit.y, portrait);
+    if(edition.y>.001) {
+      float iceWorld=smoothstep(.0,1.,edition.y);
+      vec3 blue = stars.bgr * vec3(.48,1.1,1.52) + vec3(.025,.07,.105) * stars.r;
+      stars=mix(stars,blue,iceWorld);
+      if(edition.y>1.) {
+        vec2 centre=mix(vec2(.713,.475),vec2(.5,.30),portrait);
+        float size=mix(min(.34,.212*optics.z),min(.34*optics.z,.18),portrait);
+        vec2 d=(uv-centre)*scale/size + pointer*.043;
+        vec3 hole=singularity(d,clockTime,vec3(.1,.16,.31)*plHash(floor(uv*840.))*step(.996,plHash(floor(uv*840.))));
+        stars=mix(stars,hole,smoothstep(1.,2.,edition.y));
+      }
+    }
     rgb=mix(rgb,stars,orbit.x);
   }
   if (speed > .001) {
@@ -135,6 +222,12 @@ void main() {
     negative = mix(negative,vec3(1.,.235,.035),smoothstep(.3,.72,rgb.r-rgb.b));
     rgb = mix(rgb,negative,1. - smoothstep(sweep-.06,sweep+.06,band));
     rgb += cyan * exp(-105.*abs(band - sweep));
+  }
+  if(burst>.004){
+    float dots = step(.34, length(fract(gl_FragCoord.xy*.21)-.5));
+    float cut = smoothstep(.24,.85,radius);
+    rgb=mix(rgb,vec3(.018,.036,.081),cut*dots*.44*burst);
+    rgb+=vec3(.49,.06,-.09)*tear;
   }
   pixel = vec4(rgb, 1.);
 }

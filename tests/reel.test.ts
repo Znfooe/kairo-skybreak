@@ -1,0 +1,250 @@
+import { readFileSync } from 'node:fs'
+import { beforeEach, afterEach, test, expect, vi } from 'vitest'
+import { Flight, Rotor, advanceShot } from '../src/motion'
+import { el } from '../src/controls'
+import { forge } from '../src/kestrel'
+import { foundry } from '../src/foundry'
+import { missions, previewRoutes } from '../src/routes'
+import { reel, transport } from '../src/reel'
+import { setupPages } from '../src/pages'
+import { layers } from '../src/layers'
+import { manualCamera } from '../src/scrub'
+import { story, LAST } from '../src/chronicle'
+
+const html = readFileSync('index.html', 'utf8')
+const pointer = (target: Element, type: string, x: number, y = 0, kind = 'mouse') => {
+  target.dispatchEvent(
+    new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerType: kind, pointerId: 4 }),
+  )
+}
+const key = (selector: string, k: string) =>
+  el(selector).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }))
+beforeEach(() => {
+  document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML
+  const stage = el('#stage')
+  Object.defineProperties(stage, { offsetWidth: { value: 1000 }, offsetHeight: { value: 800 } })
+  stage.setPointerCapture = vi.fn()
+  for (const pic of document.images) {
+    Object.defineProperties(pic, { naturalWidth: { value: 1672 }, naturalHeight: { value: 941 } })
+  }
+})
+afterEach(() => vi.restoreAllMocks())
+
+function canvas() {
+  let balance = 0,
+    paths = 0
+  const fake = new Proxy(
+    {
+      save() {
+        balance++
+      },
+      restore() {
+        balance--
+      },
+      measureText() {
+        return { width: 50 }
+      },
+      getTransform() {
+        return { a: 1, b: 0, c: 0, d: 1 }
+      },
+      createLinearGradient() {
+        return { addColorStop() {} }
+      },
+      createRadialGradient() {
+        return { addColorStop() {} }
+      },
+      arc(_x: number, _y: number, r: number) {
+        if (r < 0) throw Error('negative radius')
+      },
+    },
+    {
+      get(target, key) {
+        return (
+          Reflect.get(target, key) ??
+          ((...args: unknown[]) => {
+            if (args.some((v) => typeof v === 'number' && !Number.isFinite(v))) throw Error(String(key))
+            if (key === 'stroke') paths++
+          })
+        )
+      },
+    },
+  ) as unknown as CanvasRenderingContext2D
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((kind) =>
+    kind === '2d' ? fake : null,
+  )
+  return () => ({ balance, paths })
+}
+
+test('E01: 28 distinct beats; every chapter, shot and midpoint can be scrubbed backwards', () => {
+  const stats = canvas()
+  expect(new Set(story.map((s) => s[1])).size).toBe(28)
+  const draw = reel(['#pilot', '#city', '#jet'].map((q) => el<HTMLImageElement>(q)))
+  const mouse = new Flight()
+  for (const p of [0, 0.1, 0.5, 0.96, 1, 5, 6, 13.9, 14, 15, 21, 22.5, 27]) {
+    expect(Math.abs(advanceShot(0, p, 140))).toBeLessThanOrEqual(0.11)
+    expect(Math.abs(advanceShot(p, 0, 140) - p)).toBeLessThan(0.111)
+    expect(advanceShot(p, p + 0.0001, 1)).toBeCloseTo(p + 0.0001)
+  }
+  for (let i = LAST; i >= 0; i--) {
+    const frame = transport(i)
+    expect(frame.near).toBe(i)
+    expect(frame.hub).toBe(i % 7 === 0 ? 1 : 0)
+    draw(i, 1280, 720, 7, mouse, false, 1)
+    expect(el('#stage').dataset.shot).toBe(String(i + 1))
+    expect(el('#current').textContent).toBe(String(i + 1).padStart(2, '0'))
+    expect(el('#subtitle b').textContent).toContain(story[i][0])
+    expect(el('.hero').inert).toBe(i % 7 !== 0)
+    if (i === 0) break
+    for (const p of [i - 0.5, i - 0.8]) {
+      draw(p, 375, 812, 2, mouse, false, 0.41)
+      draw(p, 600, 400, 0, mouse, true, 0)
+    }
+    expect(stats().balance).toBe(0)
+  }
+  expect(stats().paths).toBeGreaterThan(100)
+  expect(transport(4.9996).a).toBe(5)
+  expect(transport(5.025).a).toBe(5)
+  expect(transport(22.5).target).toBeCloseTo(1.5)
+})
+test('E02: free drag respects the initial axis, cancels on capture loss and allows a touch timeline', () => {
+  const stage = el('#stage'),
+    slider = el('#scrub')
+  const seek = vi.fn(),
+    handoff = vi.fn()
+  vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue(new DOMRect(30, 10, 100, 20))
+  const update = manualCamera(stage, () => 5, seek, handoff)
+  pointer(stage, 'pointerdown', 900, 150)
+  pointer(stage, 'pointermove', 600, 180)
+  expect(seek).toHaveBeenLastCalledWith(5.5)
+  pointer(stage, 'pointerup', 600, 180)
+  pointer(stage, 'pointerdown', 100, 288)
+  pointer(stage, 'pointermove', 100, 0)
+  expect(seek).toHaveBeenLastCalledWith(5.5)
+  pointer(stage, 'lostpointercapture', 100, 0)
+  expect(stage.classList.contains('scrubbing')).toBe(false)
+  pointer(stage, 'pointerdown', 400, 0, 'touch')
+  pointer(slider, 'pointerdown', 80, 0, 'touch')
+  expect(seek).toHaveBeenLastCalledWith(13.5)
+  pointer(slider, 'pointermove', 260, 0, 'touch')
+  expect(seek).toHaveBeenLastCalledWith(27)
+  pointer(slider, 'pointercancel', 260)
+  key('#scrub', 'ArrowRight')
+  expect(seek).toHaveBeenLastCalledWith(5.25)
+  key('#scrub', 'Home')
+  expect(seek).toHaveBeenLastCalledWith(0)
+  update(13.5)
+  expect(slider.getAttribute('aria-valuenow')).toBe('50')
+})
+test('E03: three different routes compose the fourth ending; flight assembly works with touch and keyboard', () => {
+  canvas()
+  previewRoutes()
+  expect(document.querySelectorAll('#paths canvas[data-ready]').length).toBe(3)
+  const f = forge(vi.fn())
+  const m = missions(vi.fn())
+  const pad = el('#forge')
+  f(5, 16, false, false)
+  pointer(pad, 'pointerdown', 5, 0, 'touch')
+  expect(f(5, 16, false, true)).toBe(0)
+  pointer(pad, 'pointermove', innerWidth)
+  const part = f(5, 16, false, false)
+  expect(part).toBeGreaterThan(0)
+  expect(part).toBeLessThan(1)
+  key('#forge', 'End')
+  expect(f(5, 100, false, true)).toBe(1)
+  m(5, 0, false)
+  expect(el<HTMLButtonElement>('#launch').disabled).toBe(true)
+  m(5, 1, false)
+  el('#launch').click()
+  expect(el('#routes b').textContent).toBe('1/3')
+  m(27, 0, false)
+  expect(el('#subtitle p').textContent).toContain('试飞编队')
+  m(11, 0, false)
+  el('#buoys button').click()
+  el('#buoys button').click()
+  document.querySelectorAll<HTMLButtonElement>('#buoys button').forEach((button) => {
+    button.click()
+  })
+  expect(el('#routes b').textContent).toBe('2/3')
+  m(24, 0, false)
+  el('#buoys button:last-child').click()
+  expect(el('#mission-log p').textContent).toContain('下一座')
+  document.querySelectorAll<HTMLButtonElement>('#buoys button').forEach((button) => {
+    button.click()
+  })
+  expect(el('#routes b').textContent).toBe('3/3')
+  expect(document.querySelectorAll('#buoys i.lit').length).toBe(4)
+  m(27, 0, false)
+  expect(el('#mission-log p').textContent).toBe('最终通信')
+  el('#return-map').click()
+  m(5, 1, true)
+  expect(el('#mission').hidden).toBe(true)
+})
+test('E04: planet palette interpolation, readouts, shot stepping and route menu', async () => {
+  canvas()
+  const render = layers(new Rotor(), vi.fn())
+  const mouse = new Flight()
+  el('#worlds button:last-child').click()
+  expect(render(3, 1, mouse, false, 50, false)[1]).toBeGreaterThan(0)
+  expect(render(3, 1, mouse, true, 50, false)[1]).toBe(2)
+  expect(render(2, 1, mouse, true, 50, true)[1]).toBe(0)
+  for (const p of [0.5, 1.5, 2.5]) render(p, 1, mouse, false, 50, false)
+  const dialog = el<HTMLDialogElement>('#overlay')
+  dialog.animate = () => ({ finished: Promise.resolve() }) as unknown as Animation
+  dialog.showModal = () => {
+    dialog.open = true
+  }
+  dialog.close = () => {
+    dialog.open = false
+  }
+  const jump = vi.fn()
+  setupPages(
+    () => 0,
+    jump,
+    { matches: false } as MediaQueryList,
+    () => 0,
+  )
+  el('#prev').click()
+  expect(jump).toHaveBeenLastCalledWith(27, true)
+  el('#next').click()
+  expect(jump).toHaveBeenLastCalledWith(1, true)
+  el('#routes').click()
+  await Promise.resolve()
+  expect(el('#paths').hidden).toBe(false)
+  el('#paths button:nth-child(2)').click()
+  await Promise.resolve()
+  expect(jump).toHaveBeenLastCalledWith(11, true)
+})
+
+test('E05: lathed alloy uses finite mesh positions, four depth groups and handles context loss', () => {
+  const draw = vi.fn()
+  let canvas: HTMLCanvasElement | undefined
+  const gl = new Proxy(
+    {
+      createProgram: () => ({}),
+      createShader: () => ({}),
+      getProgramParameter: () => true,
+      drawElements: draw,
+      bufferData(_target: number, b: Float32Array) {
+        expect(b.every(Number.isFinite)).toBe(true)
+      },
+    },
+    {
+      get(o, k) {
+        return Reflect.get(o, k) ?? (() => {})
+      },
+    },
+  )
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+    canvas = this
+    return gl as unknown as WebGL2RenderingContext
+  })
+  const generate = foundry()
+  const state = { focus: [0, 0, 0], spread: 0 }
+  expect(generate?.(700, 1, 1, state, 30)?.width).toBe(700)
+  expect(draw).toHaveBeenCalledTimes(4)
+  state.focus[2] = 1
+  generate?.(700, 2, 1, state, 50)
+  expect(draw).toHaveBeenCalledTimes(5)
+  canvas?.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))
+  expect(generate?.(500, 1, 1, state, 0)).toBeUndefined()
+})

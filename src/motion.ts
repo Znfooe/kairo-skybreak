@@ -10,7 +10,7 @@ export function ramp(lo: number, hi: number, x: number) {
 export function advanceShot(position: number, goal: number, ms: number) {
   const diff = goal - position
   if (Math.abs(diff) < 0.0005) return goal
-  return position + clamp(diff * (1 - Math.exp(-ms / 85)), -0.11, 0.11)
+  return position + clamp(diff * (1 - Math.exp(-ms / 43)), -0.11, 0.11)
 }
 
 export class RenderBudget {
@@ -142,7 +142,7 @@ export function composition(w: number, h: number, p: number, reduced: boolean) {
   )
   const mix = ramp(0.355, 0.645, p)
   const mist = ramp(1.4, 1.84, p)
-  const size = tall ? Math.min(w * 0.94, h * 0.405) : Math.min(w * 0.46, h * 0.695)
+  const size = tall ? Math.min(w * 0.9, h * 0.396) : Math.min(w * 0.41, h * 0.67)
   return {
     tall,
     pilot,
@@ -155,10 +155,10 @@ export function composition(w: number, h: number, p: number, reduced: boolean) {
     focalX,
     focalY,
     roll: 0.135 * iris - 0.19 * bank,
-    modelX: w * (tall ? 0.5 : 0.73),
-    modelY: h * (tall ? 0.302 : 0.465),
+    modelX: w * (tall ? 0.5 : 0.56),
+    modelY: h * (tall ? 0.305 : 0.48),
     chapter: Math.round(p),
-    opacity: 1 - ramp(0.19, 0.49, Math.abs(p - Math.round(p))),
+    opacity: 1 - ramp(0.21, 0.45, Math.abs(p - Math.round(p))),
     reveal: ramp(1.43, 1.92, p) * (1 - ramp(2.12, 2.61, p)),
     space: ramp(2.28, 2.73, p),
     approach: reduced ? 1 : ramp(2.33, 3, p),

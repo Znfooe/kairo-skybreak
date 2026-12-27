@@ -10,12 +10,15 @@ const parts = [
 ]
 
 export function shot(seconds: number) {
+  const raw =
+    seconds <= 44 ? Math.max(0, (seconds - 2) / 3) : 14 + Math.max(0, Math.min(13, (seconds - 52) / 3))
+  const base = Math.floor(raw)
   return {
-    position: ramp(1.8, 5.8, seconds) + ramp(7.4, 11.4, seconds) + ramp(20, 24.3, seconds),
-    explode: seconds >= 12.5 && seconds < 19,
-    part: seconds < 14.2 || seconds >= 18.4 ? 0 : 1 + Math.floor((seconds - 14.2) / 1.4),
-    scan: seconds >= 5.9 && seconds < 7.3,
-    done: seconds >= 27,
+    position: base + ramp(0.085, 0.915, raw - base),
+    explode: seconds >= 44.6 && seconds < 51,
+    part: seconds < 46 || seconds >= 50.2 ? 0 : 1 + Math.floor((seconds - 46) / 1.4),
+    scan: seconds >= 23.1 && seconds < 24.3,
+    done: seconds >= 93,
   }
 }
 
@@ -78,12 +81,12 @@ export function director(
     inspect(false)
   }
   timelineButton.onclick = () => {
-    seconds = current() === 1 ? 5.8 : 0
+    seconds = [0, 23, 44, 73][Math.min(3, Math.round(current() / 7))]
     cinema.hidden = false
     el('#stop').focus({ preventScroll: true })
     stage.classList.add('cruising')
     rotor.stop()
-    seek(seconds ? 1 : 0)
+    seek(shot(seconds).position)
     repaint()
   }
   scan.onclick = () => {
@@ -99,7 +102,7 @@ export function director(
     btn.onclick = () => inspect(true, i)
   })
   el('#stop').onclick = stop
-  for (const selector of ['#read', '#menu', '#drag']) {
+  for (const selector of ['#read', '#menu', '#drag', '#routes']) {
     el(selector).addEventListener('pointerdown', stop)
     el(selector).addEventListener('click', stop)
   }
@@ -121,11 +124,11 @@ export function director(
       const shotFrame = shot(seconds)
       seek(shotFrame.position)
       if (shotFrame.scan !== spectral) vision(shotFrame.scan)
-      if (shotFrame.position === 2) {
+      if (shotFrame.position === 14) {
         inspect(shotFrame.explode, shotFrame.part)
         if (!reduce.matches) rotor.yaw += ms * 0.00052
       }
-      timeline.style.transform = `scaleX(${seconds / 27})`
+      timeline.style.transform = `scaleX(${seconds / 93})`
       if (shotFrame.done) stop()
     }
     const fade = (a: number, b: number) => {
