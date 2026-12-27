@@ -168,10 +168,11 @@ export function setupPages(
     indexSwitch.textContent = catalogue.hidden ? '展开全部 28 个镜头  ＋' : '收起镜头目录  −'
     if (!catalogue.hidden) catalogue.scrollIntoView({ block: 'nearest' })
   }
-  for (const [i, [name, caption]] of story.entries()) {
+  for (const [i, [name, caption, description]] of story.entries()) {
     const link = document.createElement('button')
     link.type = 'button'
     link.title = name
+    link.setAttribute('aria-description', description)
     link.textContent = `${label(i)}  ${caption}`
     link.onclick = () => close(i, true)
     catalogue.append(link)

@@ -32,51 +32,11 @@ body {
   max-width: 100vw;
   overflow-x: clip;
 }
-#scrub {
-  display: flex;
-  align-items: center;
-  position: relative;
-  width: clamp(100px, 14vw, 300px);
-  height: 44px;
-  pointer-events: none;
-}
-#scrub .track {
-  width: 100%;
-}
-#scrub:after {
-  content: "";
-  position: absolute;
-  left: var(--playhead, 0);
-  height: 13px;
-  width: 4px;
-  background: var(--sun);
-  transform: translateX(-50%);
-}
 .bridge > div {
   position: absolute;
   top: 50%;
   left: 50%;
   opacity: 0;
-}
-@media (max-width: 680px) {
-  #scrub {
-    width: 19vw;
-  }
-}
-
-#scrub::before {
-  content: "";
-  position: absolute;
-  width: 100%;
-  height: 8px;
-  background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 25.93%);
-  opacity: 0.49;
-}
-#scrub .track {
-  height: 2px;
-}
-#scrub .track span {
-  height: 2px;
 }
 body:has(#stage[data-grabbed="true"]) #cursor i {
   transform: scale(0.6);
@@ -92,9 +52,6 @@ body:has(#stage[data-grabbed="true"]) #cursor i {
 }
 #stage[data-page="2"] {
   color: #edfbff;
-}
-#stage[data-page="2"] .counter {
-  color: #f6fbff;
 }
 #stage[data-page="2"] nav button.round,
 #stage[data-page="2"] #menu {
@@ -573,22 +530,8 @@ body:has(#stage[data-grabbed="true"]) #cursor i {
 #cinema {
   z-index: 6;
 }
-#inkMode {
-  background: var(--paper);
-  color: var(--ink);
-}
-#inkMode:hover,
-#inkMode[aria-pressed="true"] {
-  background: var(--sun);
-  color: var(--ink);
-}
-#inkMode svg {
-  width: 1.6em;
-  height: 1.6em;
-}
 #reel,
 #develop,
-#subtitle,
 #tag {
   position: absolute;
   pointer-events: none;
@@ -622,32 +565,6 @@ body:has(#stage[data-grabbed="true"]) #cursor i {
     stroke-dashoffset: 880;
   }
 }
-#subtitle {
-  left: var(--inset);
-  bottom: 16.2%;
-  z-index: 2;
-  color: white;
-  max-width: 84vw;
-  isolation: isolate;
-}
-#subtitle b {
-  background: var(--sun);
-  color: #060d19;
-  padding: 4px 0.83em;
-  font-weight: 750;
-  letter-spacing: 0.095em;
-  white-space: pre;
-  font-size: clamp(12px, 1vw, 20px);
-}
-#subtitle p {
-  margin-top: 0.8em;
-  line-height: 1.6;
-  font-size: clamp(15px, 1.24vw, 24px);
-  font-weight: 550;
-  background: var(--ink);
-  padding: 0.32em 0.66em;
-  width: fit-content;
-}
 #stage.insert {
   color: white;
 }
@@ -655,12 +572,9 @@ body:has(#stage[data-grabbed="true"]) #cursor i {
 #stage.insert .topbar:before {
   display: none;
 }
-#stage.insert :is(.brand, .scroll, .counter) {
+#stage.insert :is(.brand, .scroll) {
   color: white;
   filter: none;
-}
-#stage.insert .counter .track {
-  background: #dbebffa9;
 }
 #stage.insert :is(.scroll, .brand) {
   background: #050d1be8;
@@ -674,18 +588,8 @@ body:has(#stage[data-grabbed="true"]) #cursor i {
 #stage.insert .scroll .round {
   border: 0;
 }
-#stage .counter {
-  padding: 0 1em;
-  margin: 0;
-}
-#stage.insert .counter {
-  background: #050d1be8;
-}
 #stage.spectral :is(#reel, #develop) {
   filter: invert(0.88) hue-rotate(170deg) contrast(1.23) saturate(1.5);
-}
-#stage.spectral #subtitle b {
-  background: #8ff;
 }
 .index-switch {
   border: 0;
@@ -725,9 +629,6 @@ body:has(#stage[data-grabbed="true"]) #cursor i {
     left: 67%;
     top: 67%;
   }
-  #subtitle {
-    bottom: 16%;
-  }
   #stage.insert .topbar .brand {
     padding: 0 0.35em 0 0.25em;
   }
@@ -754,10 +655,7 @@ body:has(#stage[data-grabbed="true"]) #cursor i {
     width: 1.8em;
   }
   #stage.insert .scroll {
-    padding: 0;
-  }
-  #stage .counter {
-    padding: 0 0.3em;
+    padding: 0 0.75em;
   }
 }
 @media (max-width: 355px) {
@@ -771,9 +669,6 @@ body:has(#stage[data-grabbed="true"]) #cursor i {
 @media (max-height: 520px) {
   #tag {
     top: 54%;
-  }
-  #subtitle p {
-    font-size: 13px;
   }
   .bottom .scroll {
     padding-right: 0.5em;
@@ -817,19 +712,16 @@ body:has(#stage[data-grabbed="true"]) #cursor i {
 #forge:focus-visible span {
   outline: 2px solid #fff;
 }
-#stage.insert :is(.scroll, .brand, .counter) {
+#stage.insert :is(.scroll, .brand) {
   box-shadow: 0 0 0 1px #ffffff0e;
 }
-#stage :is(.scroll, .brand, .counter) {
+#stage :is(.scroll, .brand) {
   transition:
     background 0.26s var(--ease),
     color 0.26s var(--ease),
     padding 0.26s var(--ease);
 }
 
-#subtitle p {
-  background: #060f1eeb;
-}
 @media (max-aspect-ratio: 6 / 5) {
   #tag {
     top: 52%;
@@ -1034,10 +926,6 @@ body:has(#stage[data-grabbed="true"]) #cursor i {
 #buoys i.lit {
   transform: rotate(atan2(var(--dy), var(--dx))) scaleX(1);
 }
-.inking #mission,
-.inking #forge {
-  display: none;
-}
 @media (max-width: 880px) {
   #routes {
     margin-left: 1em;
@@ -1171,17 +1059,11 @@ body:has(#stage[data-grabbed="true"]) #cursor i {
   font-size: clamp(12px, 0.95vw, 18px);
   white-space: nowrap;
 }
-#action-hint {
-  border-left: 1px solid;
-  padding-left: 1em;
-  letter-spacing: 0.07em;
-}
 #stage .scroll .icon {
   width: 1.6em;
   height: 1.6em;
 }
 #stage .scroll,
-#stage .counter,
 #home,
 #stage #routes {
   transition:
@@ -1190,34 +1072,12 @@ body:has(#stage[data-grabbed="true"]) #cursor i {
     padding 0.32s var(--ease);
 }
 @media (max-width: 680px) {
-  #stage #direction {
-    display: none;
-  }
   #stage .scroll {
     gap: 0.38em;
     letter-spacing: 0;
   }
-  #stage #action-hint {
-    border-left: none;
-    padding-left: 0;
-    font-size: 11px;
-    white-space: normal;
-    max-width: 39vw;
-    line-height: 1.5;
-  }
-  #stage #scrub {
-    width: 23vw;
-  }
   #stage .scroll .icon {
     width: 16px;
     height: 16px;
-  }
-}
-@media (max-width: 460px) {
-  #stage .scroll .icon {
-    display: none;
-  }
-  #stage #action-hint {
-    padding: 0.45em 0.75em;
   }
 }

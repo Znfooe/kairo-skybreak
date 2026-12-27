@@ -28,7 +28,6 @@ vi.mock('gsap/ScrollTrigger', () => ({
 }))
 vi.mock('../src/pages', () => ({ setupPages: stubs.bind, wipe: vi.fn(), paintTitle: stubs.paintTitle }))
 vi.mock('../src/stage', () => ({ makeScene: () => stubs.draw }))
-vi.mock('../src/ink', () => ({ inkMode: vi.fn() }))
 vi.mock('../src/core', () => ({ createCore: () => stubs.core }))
 vi.mock('../src/director', () => ({ director: stubs.cue }))
 vi.mock('../src/controls', () => ({
@@ -79,6 +78,10 @@ test('B01: bootstrap tolerates a missing texture, unlocks and dispatches frame u
   await import('../src/main')
   await vi.waitFor(() => expect(document.getElementById('loader')).toBeNull())
   expect(stage.inert).toBe(false)
+  for (const key of ['g', 'G']) {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key }))
+    expect(document.querySelector('#inkMode,#ink,.ink-tools,.inking,[data-ink]')).toBeNull()
+  }
   const trigger = stubs.trigger.mock.calls[0][0]
   expect(trigger.pin).toBe(true)
   expect(trigger.end()).toBe('+=15941')

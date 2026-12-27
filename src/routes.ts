@@ -2,7 +2,7 @@ import { el } from './controls'
 import { drawShip } from './kestrel'
 import { metropolis } from './metropolis'
 import { beyond } from './beyond'
-import { story, LAST } from './chronicle'
+import { LAST } from './chronicle'
 import { ramp } from './motion'
 
 export const destinations = [5, 11, 24]
@@ -50,7 +50,7 @@ export function missions(invalidate: () => void) {
   const links = Array.from(document.querySelectorAll('#paths button'))
   const done = new Set<number>()
   const lamps = new Set<number>()
-  const caption = el('#subtitle p')
+  const routeStory = el('#paths p')
   let active = -1,
     mode = -1,
     step = 0,
@@ -128,9 +128,10 @@ export function missions(invalidate: () => void) {
       fly.hidden = mode !== 0
       back.hidden = near !== LAST
       finish.hidden = true
-      if (near === LAST) {
-        caption.textContent = ending === -1 ? story[LAST][2] : endings[ending]
-        put(ending === 3 ? '最终通信' : `航线结局 0${ending + 1}`)
+      back.textContent = near === LAST ? '结局与航线' : '选择航线'
+      if (near === LAST && ending >= 0) {
+        routeStory.textContent = endings[ending]
+        put(ending === 3 ? '最终通信' : '航线结局')
       }
       if (mode === 1 || mode === 2) {
         if (mode === 1) lamps.clear()

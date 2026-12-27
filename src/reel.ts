@@ -1,4 +1,4 @@
-import { story, label, LAST, type Art } from './chronicle'
+import { LAST, type Art } from './chronicle'
 import { el } from './controls'
 import { ramp, type Flight } from './motion'
 import { escapeArt } from './escape'
@@ -34,48 +34,11 @@ export function transport(pos: number) {
   }
 }
 
-const hints = [
-  '拖动视角',
-  '旋转光圈',
-  '拖动调频',
-  '转动相纸',
-  '拖动重影',
-  '横滑组装飞舰',
-  '拖出音爆',
-  '拖动俯瞰',
-  '拖动环线',
-  '控制航向',
-  '拨动时钟',
-  '点亮引航灯',
-  '操控编队',
-  '拖动俯冲',
-  '拖动旋转核心',
-  '旋转外甲',
-  '调节共振',
-  '转动晶体',
-  '拖动旋转 · 点击抛币',
-  '旋转星网',
-  '旋动加速环',
-  '拖动星环',
-  '拖动冰海',
-  '扭转引力',
-  '连接星标',
-  '扭动空间',
-  '调节日食',
-  '倾转相片',
-]
-
 export function reel(pics: HTMLImageElement[]) {
   const canvas = el<HTMLCanvasElement>('#reel')
   const context = canvas.getContext('2d')
   const root = el('#stage')
   const hero = el('.hero')
-  const current = el('#current')
-  const title = el('#subtitle b'),
-    body = el('#subtitle p'),
-    sub = el('#subtitle')
-  const scrollLabel = el('#direction')
-  const hint = el('#action-hint')
   const mix = mixer(canvas, el<HTMLCanvasElement>('#develop'))
   let prev = -1,
     boostedAt = -1
@@ -89,22 +52,14 @@ export function reel(pics: HTMLImageElement[]) {
     power = 0.5,
     pose: (index: number) => Grip = () => rest,
   ) => {
-    const { a, b, near, offset, transition, hub } = transport(pos)
+    const { a, b, near, transition, hub } = transport(pos)
     if (prev !== near) {
       prev = near
-      current.textContent = label(near)
       root.dataset.shot = String(near + 1)
       root.classList.toggle('insert', near % 7 !== 0)
-      const last = near === LAST
-      scrollLabel.textContent = last ? '滚轮回溯' : '滚轮推进'
-      hint.textContent = hints[near]
-      const [name, caption, storyline] = story[near]
-      title.textContent = `${label(near)}   /   ${name}      ${caption}`
-      body.textContent = storyline
     }
     hero.style.setProperty('--copy', String(hub))
     hero.inert = hub < 0.36
-    sub.style.opacity = String(near % 7 === 0 ? 0 : 1 - ramp(0.24, 0.5, offset))
     if (!context) return
     if (!root.classList.contains('burn') || reduced) boostedAt = -1
     else if (boostedAt < 0) boostedAt = t

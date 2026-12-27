@@ -7,9 +7,8 @@ import { Flight, Rotor, composition, RenderBudget, advanceShot } from './motion'
 import { paintTitle, setupPages, wipe } from './pages'
 import { makeScene } from './stage'
 import { drift } from './emulsion'
-import { objectInput, readout } from './scrub'
+import { objectInput } from './scrub'
 import { layers } from './layers'
-import { inkMode } from './ink'
 import { reel, transport } from './reel'
 import { LAST } from './chronicle'
 import { missions } from './routes'
@@ -126,11 +125,6 @@ function start() {
     onUpdate: invalidate,
   })
   let cue = -1
-  const handoff = () => {
-    cancel()
-    controller.cancel()
-  }
-  inkMode(handoff)
   const grip = objectInput(
     stage,
     () => position,
@@ -177,7 +171,6 @@ function start() {
       inspector.style.opacity = actions.style.opacity = title.style.opacity = String(frame.opacity)
       title.style.transform = reduced ? '' : `translate3d(${(active - transport(position).lens) * 12}%,0,0)`
       actions.style.visibility = frame.opacity < 0.15 ? 'hidden' : 'visible'
-      readout(position)
       beacon.hidden = frame.tall || position > 0.34 || scene.hidden
       const labOpacity = transport(position).hub
       model.hidden = Math.abs(position - 14) >= 1 || labOpacity < 0.001

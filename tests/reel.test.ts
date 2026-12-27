@@ -8,7 +8,7 @@ import { missions, previewRoutes } from '../src/routes'
 import { reel, transport } from '../src/reel'
 import { setupPages } from '../src/pages'
 import { layers } from '../src/layers'
-import { objectInput, readout } from '../src/scrub'
+import { objectInput } from '../src/scrub'
 import { story, LAST } from '../src/chronicle'
 
 const html = readFileSync('index.html', 'utf8')
@@ -91,8 +91,9 @@ test('E01: 28 distinct beats; every chapter, shot and midpoint can be scrubbed b
     expect(frame.hub).toBe(i % 7 === 0 ? 1 : 0)
     draw(i, 1280, 720, 7, mouse, false, 1)
     expect(el('#stage').dataset.shot).toBe(String(i + 1))
-    expect(el('#current').textContent).toBe(String(i + 1).padStart(2, '0'))
-    expect(el('#subtitle b').textContent).toContain(story[i][0])
+    expect(el('.bottom').textContent?.trim()).toBe('滚轮推进')
+    expect(el('.bottom').querySelectorAll('svg')).toHaveLength(1)
+    expect(document.querySelector('#subtitle,#action-hint,#scrub,#current,.meter,.counter')).toBeNull()
     expect(el('.hero').inert).toBe(i % 7 !== 0)
     if (i === 0) break
     for (const p of [i - 0.5, i - 0.8]) {
@@ -107,8 +108,8 @@ test('E01: 28 distinct beats; every chapter, shot and midpoint can be scrubbed b
   expect(transport(22.5).target).toBeCloseTo(1.5)
 })
 test('E02: pointer input spins a local object and cannot move the timeline', () => {
-  const stage = el('#stage'),
-    slider = el('#scrub')
+  const stage = el('#stage')
+  const hint = el('#scroll')
   let now = 18
   const stop = vi.fn()
   const update = objectInput(
@@ -119,12 +120,9 @@ test('E02: pointer input spins a local object and cannot move the timeline', () 
     stop,
   )
   const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-  readout(13.5)
-  expect(slider.getAttribute('role')).toBe('progressbar')
-  expect(slider.getAttribute('aria-valuenow')).toBe('50')
-  pointer(slider, 'pointerdown', 99)
-  pointer(slider, 'pointermove', 666)
-  pointer(slider, 'pointerup', 666)
+  pointer(hint, 'pointerdown', 99)
+  pointer(hint, 'pointermove', 666)
+  pointer(hint, 'pointerup', 666)
   expect(stop).not.toHaveBeenCalled()
   pointer(stage, 'pointerdown', 355, 234)
   pointer(stage, 'pointermove', 615, 344)
@@ -152,7 +150,7 @@ test('E02: pointer input spins a local object and cannot move the timeline', () 
   window.dispatchEvent(new Event('blur'))
   expect(update(16).held).toBe(false)
   expect(scroll).not.toHaveBeenCalled()
-  expect(slider.getAttribute('aria-valuenow')).toBe('50')
+  expect(hint.textContent?.trim()).toBe('滚轮推进')
 })
 test('E08: reversing through a blend preserves both poses and the original toss clock', () => {
   const stage = el('#stage')
@@ -208,7 +206,7 @@ test('E03: three different routes compose the fourth ending; flight assembly wor
   el('#launch').click()
   expect(el('#routes b').textContent).toBe('1/3')
   m(27, 0, false)
-  expect(el('#subtitle p').textContent).toContain('试飞编队')
+  expect(el('#paths p').textContent).toContain('试飞编队')
   m(11, 0, false)
   el('#buoys button').click()
   el('#buoys button').click()
@@ -231,6 +229,8 @@ test('E03: three different routes compose the fourth ending; flight assembly wor
   expect(document.querySelectorAll('#buoys i.lit').length).toBe(4)
   m(27, 0, false)
   expect(el('#mission-log p').textContent).toBe('最终通信')
+  expect(el('#paths p').textContent).toContain('最后一段录音')
+  expect(el('#return-map').textContent).toBe('结局与航线')
   el('#return-map').click()
   m(5, 1, true)
   expect(el('#mission').hidden).toBe(true)
@@ -245,11 +245,11 @@ test.each([
   for (const item of markers) item.click()
   expect([...markers].every((b) => b.disabled)).toBe(true)
   m(27, 0, false)
-  expect(el('#subtitle p').textContent).toContain(expected)
+  expect(el('#paths p').textContent).toContain(expected)
   m(pos, 0, false)
   expect(el<HTMLButtonElement>('#buoys button').disabled).toBe(false)
 })
-test('E04: planet palette interpolation, readouts, shot stepping and route menu', async () => {
+test('E04: planet palette interpolation, passive scroll hint and route menu', async () => {
   canvas()
   const render = layers(new Rotor(), vi.fn())
   const mouse = new Flight()

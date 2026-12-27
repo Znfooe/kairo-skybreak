@@ -427,7 +427,7 @@ export function forge(invalidate: () => void) {
   let target = 0.49,
     value = 0.49
   function slide(event: PointerEvent) {
-    if (pad.hidden || !(event.target instanceof Element) || event.target.closest('button,#scrub,#ink')) return
+    if (pad.hidden || !(event.target instanceof Element) || event.target.closest('button')) return
     if (stage.classList.contains('burn')) return
     target = clamp((event.clientX / innerWidth - 0.13) / 0.74)
     invalidate()

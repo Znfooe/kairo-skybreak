@@ -1,16 +1,6 @@
 import { el } from './controls'
 import { clamp, Rotor } from './motion'
-import { LAST, story } from './chronicle'
-
-// An indicator only. No scroll/seek API is available to pointer gestures.
-export function readout(position: number) {
-  const fraction = position / LAST
-  const display = el('#scrub')
-  el('.track span').style.transform = `scaleX(${fraction})`
-  display.style.setProperty('--playhead', `${fraction * 100}%`)
-  display.setAttribute('aria-valuenow', String(Math.round(fraction * 100)))
-  display.setAttribute('aria-valuetext', story[Math.round(position)][1])
-}
+import { story } from './chronicle'
 
 export type Grip = { yaw: number; pitch: number; held: boolean; hit: number }
 export const rest: Grip = { yaw: 0, pitch: 0, held: false, hit: 0 }
@@ -61,8 +51,7 @@ export function objectInput(
   }
   stage.addEventListener('pointerdown', (e) => {
     if (pointer !== -1 || e.button !== 0 || !(e.target instanceof Element)) return
-    if (e.target.closest('button,.topbar,.bottom,#ink,#forge,#mission,#cinema')) return
-    if (stage.classList.contains('inking')) return
+    if (e.target.closest('button,.topbar,.bottom,#forge,#mission,#cinema')) return
     stopTour()
     rotor.stop()
     time = e.timeStamp
