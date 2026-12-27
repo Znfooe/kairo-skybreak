@@ -93,7 +93,9 @@ test('E01: 28 distinct beats; every chapter, shot and midpoint can be scrubbed b
     expect(el('#stage').dataset.shot).toBe(String(i + 1))
     expect(el('.bottom').textContent?.trim()).toBe('滚轮推进')
     expect(el('.bottom').querySelectorAll('svg')).toHaveLength(1)
-    expect(document.querySelector('#subtitle,#action-hint,#scrub,#current,.meter,.counter')).toBeNull()
+    expect(
+      document.querySelector('#subtitle,#action-hint,#scrub,#current,.meter,.counter,#hint,#timeline'),
+    ).toBeNull()
     expect(el('.hero').inert).toBe(i % 7 !== 0)
     if (i === 0) break
     for (const p of [i - 0.5, i - 0.8]) {
@@ -208,6 +210,8 @@ test('E03: three different routes compose the fourth ending; flight assembly wor
   m(27, 0, false)
   expect(el('#paths p').textContent).toContain('试飞编队')
   m(11, 0, false)
+  expect(el('#paths p').textContent).toContain('每条航线')
+  expect(el('#return-map').textContent).toBe('选择航线')
   el('#buoys button').click()
   el('#buoys button').click()
   document.querySelectorAll<HTMLButtonElement>('#buoys button').forEach((button) => {
@@ -216,6 +220,7 @@ test('E03: three different routes compose the fourth ending; flight assembly wor
   expect(el('#routes b').textContent).toBe('2/3')
   el('#buoys button').click()
   expect(el('#mission-log p').textContent).toBe('夜港已获准降落')
+  expect(el('#paths p').textContent).not.toContain('试飞编队')
   expect(el('#buoys button').getAttribute('aria-pressed')).toBe('true')
   m(24, 0, false)
   el('#buoys button:last-child').click()

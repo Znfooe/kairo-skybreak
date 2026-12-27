@@ -188,9 +188,6 @@ body:has(#stage[data-grabbed="true"]) #cursor i {
   );
   opacity: 0.6;
 }
-#hint {
-  color: white;
-}
 #parts button[aria-pressed="true"] {
   background: #ff6436;
   color: #050e19;
@@ -515,9 +512,6 @@ body:has(#stage[data-grabbed="true"]) #cursor i {
   #stage[data-page="3"] .actions,
   #stage[data-page="3"] #worlds {
     margin-top: 2vh;
-  }
-  #hint {
-    top: 96%;
   }
   .readouts {
     bottom: 33%;

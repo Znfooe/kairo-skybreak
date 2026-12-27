@@ -51,6 +51,7 @@ export function missions(invalidate: () => void) {
   const done = new Set<number>()
   const lamps = new Set<number>()
   const routeStory = el('#paths p')
+  const routeIntro = routeStory.textContent
   let active = -1,
     mode = -1,
     step = 0,
@@ -129,10 +130,9 @@ export function missions(invalidate: () => void) {
       back.hidden = near !== LAST
       finish.hidden = true
       back.textContent = near === LAST ? '结局与航线' : '选择航线'
-      if (near === LAST && ending >= 0) {
-        routeStory.textContent = endings[ending]
-        put(ending === 3 ? '最终通信' : '航线结局')
-      }
+      const showEnding = near === LAST && ending >= 0
+      routeStory.textContent = showEnding ? endings[ending] : routeIntro
+      if (showEnding) put(ending === 3 ? '最终通信' : '航线结局')
       if (mode === 1 || mode === 2) {
         if (mode === 1) lamps.clear()
         else step = 0

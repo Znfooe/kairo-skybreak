@@ -166,11 +166,6 @@ nav { gap: .7em; }
 #drag { width:100%; height:100%; border-radius:50%; cursor:grab; touch-action:none; }
 #drag:active { cursor:grabbing; transform:none; }
 #core { display:block; width:100%; height:100%; pointer-events:none; }
-#hint {
-  position:absolute; top:100%; left:50%;
-  transform:translateX(-50%); white-space:nowrap; display:flex; align-items:center;
-  gap:.7em; font-size:clamp(12px,.97vw,18px); letter-spacing:.15em;
-}
 #scan { border-radius:50%; width:var(--height); height:var(--height); background:var(--paper); color:var(--ink); }
 #scan .icon { width:1.7em; height:1.7em; }
 #scan:hover, #scan[aria-pressed=true] { background:var(--sun); color:#080d17; }
@@ -187,7 +182,6 @@ nav { gap: .7em; }
 #explain { margin-top:1.2em; font-weight:500; line-height:1.6; }
 #inspector:not([hidden]) + .actions { margin-top:1.7em; }
 #cinema { position:absolute; inset:0; pointer-events:none; }
-#timeline { position:absolute; inset:auto 0 0; height:4px; background:var(--sun); transform-origin:left; }
 #stop { position:absolute; bottom:max(env(safe-area-inset-bottom),4.9vh); left:var(--edge); gap:.8em; pointer-events:auto; z-index:3; }
 #stop span { width:.82em; height:.82em; background:currentColor; }
 .cruising #scroll,.cruising .actions { display:none; }
@@ -296,7 +290,6 @@ dd { text-align:right; font-weight:700; }
   .bottom { bottom:max(3.1vh,env(safe-area-inset-bottom)); }
   nav .round { background:var(--ink); color:white; }
   .scroll::before { display:none; }
-  #hint { margin-top:-4px; }
   #overlay[open] { display:flex; flex-direction:column-reverse; justify-content:flex-end; }
   .sheet { width:100%; max-width:660px; padding:6vh var(--inset); }
   .art { min-height: 33svh; }

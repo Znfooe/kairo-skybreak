@@ -34,7 +34,6 @@ export function director(
   const split = el('#explode')
   const scan = el('#scan')
   const cinema = el('#cinema')
-  const timeline = el('#timeline')
   const timelineButton = el('#auto')
   const partButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#parts button'))
   const model: Assembly = { spread: 0, focus: [0, 0, 0] }
@@ -128,7 +127,6 @@ export function director(
         inspect(shotFrame.explode, shotFrame.part)
         if (!reduce.matches) rotor.yaw += ms * 0.00052
       }
-      timeline.style.transform = `scaleX(${seconds / 93})`
       if (shotFrame.done) stop()
     }
     const fade = (a: number, b: number) => {
