@@ -112,6 +112,19 @@ test('B01: bootstrap tolerates a missing texture, unlocks and dispatches frame u
   tick(0, 16)
   expect(stubs.paintTitle).toHaveBeenLastCalledWith(3)
   expect(stubs.draw.mock.calls.at(-1)?.[0].space).toBe(1)
+  // The chapter title stops at ORBIT, but the ice and eclipse live past it.
+  stubs.media.matches = false
+  seek(21.5)
+  tick(0, 16)
+  const ice = stubs.draw.mock.calls.at(-1)?.[4]
+  expect(ice[0]).toBeCloseTo(21.5 / 7)
+  expect(ice[1]).toBeCloseTo(0.5)
+  expect(ice[2]).toBe(1)
+  expect(chapter()).toBe(3)
+  seek(22.5)
+  tick(0, 16)
+  expect(stubs.draw.mock.calls.at(-1)?.[4][1]).toBeCloseTo(1.5)
+  stubs.media.matches = true
   const orbitPaints = stubs.draw.mock.calls.length
   seek(27)
   tick(0, 16)

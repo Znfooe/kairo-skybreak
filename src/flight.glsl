@@ -200,7 +200,8 @@ void main() {
         // Ice advances along ridges in the actual surface, not over the HUD.
         float ridge=abs(plNoise(uv*scale*6.)-.5);
         float edge=.57*(.5-uv.y)+.18*(.5-uv.x)+.34*ridge;
-        iceWorld=smoothstep(.31,.69,edition.y+edge*4.*edition.y*(1.-edition.y));
+        float freeze=smoothstep(.31,.69,edition.y+edge*4.*edition.y*(1.-edition.y));
+        iceWorld=mix(iceWorld,freeze,smoothstep(3.,3.063,travel));
       }
       float iceLight=dot(stars,vec3(.34,.55,.11));
       vec3 blue=iceLight*vec3(.53,1.15,1.38)+stars*.1;

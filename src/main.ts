@@ -196,7 +196,8 @@ function start() {
       pitch: gesture.pitch * influence,
       hit: gesture.hit * influence,
     }
-    const extra = showLayers(state.lens, reduced ? 0 : elapsed, lens, reduced, ms, controller.cruise)
+    // Lens stops at the fourth title. The surface shader still needs travel past ORBIT.
+    const extra = showLayers(position / 7, reduced ? 0 : elapsed, lens, reduced, ms, controller.cruise)
     const tint = state.target + extra[1] * Math.max(0, 1 - state.target)
     if (state.a % 7 === 0 || state.b % 7 === 0 || state.a === 22 || state.a === 23)
       paint(frame, lens, reduced ? 0 : elapsed, controller.scan, [extra[0], tint, extra[2], extra[3]], handle)
