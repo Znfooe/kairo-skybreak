@@ -5,6 +5,8 @@ import { escapeArt } from './escape'
 import { reactor } from './reactor'
 import { beyond } from './beyond'
 import { drawShip } from './kestrel'
+import { rest, type Grip } from './scrub'
+import { mixer } from './emulsion'
 import { metropolis } from './metropolis'
 
 const acts: Art[] = [escapeArt, metropolis, reactor, beyond]
@@ -31,31 +33,36 @@ export function transport(pos: number) {
   }
 }
 
-function curtain(c: CanvasRenderingContext2D, w: number, h: number, amount: number, style: number) {
-  c.beginPath()
-  if (style === 0) {
-    const slices = 22,
-      height = h / slices
-    for (let j = 0; j < slices; j++) {
-      const k = ramp(0, 1, amount * 1.4 - 0.4 * (0.5 + 0.5 * Math.sin(j * 39)))
-      c.rect(j % 2 ? w - w * k : 0, j * height, w * k, height + 1)
-    }
-  } else if (style === 1) {
-    c.arc(w * 0.53, h * 0.44, Math.hypot(w, h) * amount * 0.77, 0, Math.PI * 2)
-  } else if (style === 2) {
-    const s = amount * (w + 0.64 * h)
-    c.moveTo(0, 0)
-    c.lineTo(s, 0)
-    for (let j = 0; j <= 60; j++) c.lineTo(s - h * (0.17 + j / 151 + 0.045 * Math.sin(j * 751)), (h * j) / 60)
-    c.lineTo(0, h)
-  } else {
-    for (let i = 0; i < 16; i++) {
-      const k = ramp(0, 1, amount * 1.54 - (0.54 * i) / 15)
-      c.rect((i * w) / 16, (1 - k) * h * 0.5, w / 16 + 1, k * h)
-    }
-  }
-  c.clip()
-}
+const hints = [
+  '拖动视角',
+  '旋转光圈',
+  '拖动调频',
+  '转动相纸',
+  '拖动重影',
+  '横滑组装飞舰',
+  '拖出音爆',
+  '拖动俯瞰',
+  '拖动环线',
+  '控制航向',
+  '拨动时钟',
+  '点亮引航灯',
+  '操控编队',
+  '拖动俯冲',
+  '拖动旋转核心',
+  '旋转外甲',
+  '调节共振',
+  '转动晶体',
+  '拖动旋转 · 点击抛币',
+  '旋转星网',
+  '旋动加速环',
+  '拖动星环',
+  '拖动冰海',
+  '扭转引力',
+  '连接星标',
+  '扭动空间',
+  '调节日食',
+  '倾转相片',
+]
 
 export function reel(pics: HTMLImageElement[]) {
   const canvas = el<HTMLCanvasElement>('#reel')
@@ -66,11 +73,22 @@ export function reel(pics: HTMLImageElement[]) {
   const title = el('#subtitle b'),
     body = el('#subtitle p'),
     sub = el('#subtitle')
-  const scroll = el('#scroll')
-  const scrollLabel = el('#scroll span:last-child')
+  const scrollLabel = el('#direction')
+  const hint = el('#action-hint')
+  const mix = mixer(canvas, el<HTMLCanvasElement>('#develop'))
+  const state: Grip[] = story.map(() => rest)
   let prev = -1,
     boostedAt = -1
-  return (pos: number, w: number, h: number, t: number, lens: Flight, reduced: boolean, power = 0.5) => {
+  return (
+    pos: number,
+    w: number,
+    h: number,
+    t: number,
+    lens: Flight,
+    reduced: boolean,
+    power = 0.5,
+    grip: Grip = rest,
+  ) => {
     const { a, b, near, offset, transition, hub } = transport(pos)
     if (prev !== near) {
       prev = near
@@ -78,9 +96,8 @@ export function reel(pics: HTMLImageElement[]) {
       root.dataset.shot = String(near + 1)
       root.classList.toggle('insert', near % 7 !== 0)
       const last = near === LAST
-      scrollLabel.textContent = last ? 'BACK TO TOP' : 'SCROLL TO EXPLORE'
-      scroll.setAttribute('aria-label', last ? '返回首章' : '下一镜头')
-      el('#scroll svg').classList.toggle('up', last)
+      scrollLabel.textContent = last ? '滚轮回溯' : '滚轮推进'
+      hint.textContent = hints[near]
       const [name, caption, storyline] = story[near]
       title.textContent = `${label(near)}   /   ${name}      ${caption}`
       body.textContent = storyline
@@ -99,31 +116,57 @@ export function reel(pics: HTMLImageElement[]) {
     }
     c.setTransform(ratio, 0, 0, ratio, 0, 0)
     c.clearRect(0, 0, w, h)
-    function draw(i: number, portion: number) {
-      if (i % 7 === 0 || portion < 0.0001) return
-      c.save()
-      if (portion < 0.9999) {
-        if (reduced || (i > 21 && i < 24)) c.globalAlpha = portion
-        else curtain(c, w, h, portion, i % 4)
+    state[near] = grip
+    function draw(layer: CanvasRenderingContext2D, i: number) {
+      if (i % 7 === 0) return
+      layer.save()
+      layer.setTransform(ratio, 0, 0, ratio, 0, 0)
+      const u = reduced ? 0 : pos - i
+      const amount = 1 - ramp(0.48, 0.92, Math.abs(pos - i))
+      const input = state[i]
+      const g = {
+        yaw: input.yaw * amount,
+        pitch: input.pitch * amount,
+        held: i === near && input.held,
+        hit: i === near ? input.hit : 0,
+      }
+      const turn = Math.sin(g.yaw) * 0.8,
+        dip = Math.sin(g.pitch)
+      const impulse = g.hit ** 2
+      if (!reduced && Math.abs(u) > 0.001) {
+        // Lock the two camera axes to the same feature while the surfaces exchange depth.
+        const energy = ramp(0.05, 0.92, Math.abs(u))
+        const fx = w * (i === 1 ? 0.62 : 0.5),
+          fy = h * 0.46
+        layer.translate(fx, fy)
+        layer.scale(1 + energy * (u < 0 ? 0.23 : 0.4), 1 + energy * (u < 0 ? 0.23 : 0.4))
+        layer.rotate(energy * (u < 0 ? -0.06 : 0.053) * Math.sin(i * 7))
+        layer.translate(-fx, -fy)
       }
       if (i === 5) {
         const boost = boostedAt < 0 ? 0 : ramp(0, 1, t - boostedAt)
-        drawShip(
-          c,
+        drawShip(layer, w, h, t + Math.max(0, t - boostedAt) * boost * 1.38, u, power, lens.y, pics, boost)
+      } else {
+        const local = i >= 15 && i <= 20
+        const phase = local ? t : t + g.yaw * 0.76
+        const mx = local ? lens.x : lens.x + turn
+        const my = local ? lens.y : lens.y - dip
+        acts[Math.floor(i / 7)](
+          layer,
+          i,
           w,
           h,
-          t + Math.max(0, t - boostedAt) * boost * 1.38,
-          reduced ? 0 : pos - i,
-          power,
-          lens.y,
+          phase,
+          local ? u : u + turn * 0.23 + impulse * 0.11,
+          mx,
+          my,
           pics,
-          boost,
+          g,
         )
-      } else acts[Math.floor(i / 7)](c, i, w, h, t, reduced ? 0 : pos - i, lens.x, lens.y, pics)
-      c.restore()
+      }
+      layer.restore()
     }
-    if (a === b || transition < 0.9999 || b % 7 === 0 || b === 22 || b === 23)
-      draw(a, b % 7 === 0 || (a >= 22 && a <= 23) ? 1 - transition : 1)
-    if (a !== b) draw(b, transition)
+    draw(c, transition >= 0.9999 ? b : a)
+    mix(c, transition, a, t, lens.x, lens.y, reduced, (layer) => draw(layer, b))
   }
 }

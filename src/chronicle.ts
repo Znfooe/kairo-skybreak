@@ -1,3 +1,4 @@
+import type { Grip } from './scrub'
 export const story = [
   ['ASTRA', '星轨先锋', '五点四十一分，我从没有坐标的跑道起飞。'],
   ['RETINA', '虹膜授权', '右眼里藏着一份密钥。它认出我，也认出了另一个人。'],
@@ -42,6 +43,7 @@ export type Art = (
   mx: number,
   my: number,
   pics: HTMLImageElement[],
+  gesture?: Grip,
 ) => void
 export const red = '#ff4820',
   dark = '#09111d',

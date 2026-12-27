@@ -1,5 +1,8 @@
-import { type Art, cyan, line, paper, red, ring, tau, type } from './chronicle'
+import { cyan, line, paper, red, ring, tau, type } from './chronicle'
 import material from './reactor.glsl?raw'
+
+type Gesture = { yaw: number; pitch: number; hit: number; held: boolean }
+const idle: Gesture = { yaw: 0, pitch: 0, hit: 0, held: false }
 
 // High-resolution minting die, generated once. White means raised metal, not a
 // decal: the renderer differentiates this height map under the moving light.
@@ -72,6 +75,7 @@ function createMaterial() {
   const shot = gl.getUniformLocation(program, 'shot')
   const screen = gl.getUniformLocation(program, 'screen')
   const pointer = gl.getUniformLocation(program, 'pointer')
+  const gesture = gl.getUniformLocation(program, 'gesture')
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, die)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
@@ -87,6 +91,7 @@ function createMaterial() {
     u: number,
     mx: number,
     my: number,
+    action: Gesture,
   ) => {
     const dpr = Math.min(devicePixelRatio, 1.6, Math.sqrt(960000 / (w * h)))
     const width = Math.round(w * dpr),
@@ -99,6 +104,7 @@ function createMaterial() {
     gl.uniform1i(shot, index)
     gl.uniform4f(screen, width, height, u, t)
     gl.uniform2f(pointer, mx, my)
+    gl.uniform4f(gesture, action.yaw, action.pitch, action.hit, +action.held)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     c.drawImage(layer, 0, 0, w, h)
   }
@@ -114,6 +120,7 @@ function fallback(
   h: number,
   t: number,
   u: number,
+  { yaw, pitch, hit, held }: Gesture,
 ) {
   const lit = c.createRadialGradient(0, 0, 0, 0, 0, s * 0.68)
   lit.addColorStop(0, index === 20 ? '#fff' : index === 19 ? '#1674af' : '#183d54')
@@ -123,7 +130,8 @@ function fallback(
   c.fillRect(-w, -h, w * 2, h * 2)
   c.save()
   if (index === 17) {
-    c.rotate(0.35 + 0.13 * Math.sin(t * 0.63) + u)
+    c.rotate(0.35 + 0.13 * Math.sin(t * 0.63) + u + yaw)
+    c.scale(1, 0.85 + 0.15 * Math.cos(pitch))
     for (let i = 0; i < 8; i++) {
       const a = s * (0.291 - 0.02 * i)
       const shine = c.createLinearGradient(-a, -a, a, a)
@@ -141,24 +149,39 @@ function fallback(
     c.translate(0, s * 0.18)
     c.scale(1, 0.24)
     for (let i = 0; i < 35; i++) ring(c, 0, 0, s * ((t * 0.15 + i * 0.036) % 1.26), '#76cde973', 1 + (i % 3))
+    if (hit > 0) ring(c, 0, 0, s * (1 - hit) * 0.94, `rgba(253,190,82,${hit})`, 4)
     c.restore()
-    c.translate(0, -s * 0.087)
-    c.rotate(0.29 + u)
-    c.scale(0.75 + 0.15 * Math.sin(t), 1)
-    const gold = c.createLinearGradient(0, -s * 0.23, 0, s * 0.23)
+    const spin = yaw - 0.74 + 0.24 * Math.sin(t * 0.57) - tau * hit * hit
+    const faceWidth = Math.abs(Math.cos(spin))
+    const thickness = 0.071 * Math.sin(spin) * Math.sign(Math.cos(spin))
+    const bounce = 4 * hit * (1 - hit)
+    c.translate(0, -s * (0.087 + 0.053 * Math.sin(pitch) + 0.126 * bounce))
+    c.rotate(0.29 + u - 0.21 * Math.sin(pitch))
+    c.scale(s * 0.22, s * 0.22)
+    // Orthographic silhouette: reeded edge between two projected ellipses.
+    for (let i = 0; i < 128; i++) {
+      const a = (i * Math.PI) / 128
+      const x = -Math.sign(thickness) * Math.sin(a) * faceWidth
+      c.fillStyle = i % 2 ? '#f2b35a' : '#7d421c'
+      c.fillRect(x - thickness, Math.cos(a), thickness * 2, -0.029)
+    }
+    c.translate(thickness, 0)
+    c.scale(Math.max(0.001, faceWidth), 1)
+    const gold = c.createLinearGradient(0, -1, 0, 1)
     gold.addColorStop(0, '#7c4018')
     gold.addColorStop(0.32, '#ffdf80')
     gold.addColorStop(0.78, '#be6113')
     gold.addColorStop(1, '#eecb65')
     c.beginPath()
-    c.arc(0, 0, s * 0.224, 0, tau)
+    c.arc(0, 0, 1, 0, tau)
     c.fillStyle = gold
     c.fill()
-    ring(c, 0, 0, s * 0.21, '#ffe7a7', 3)
-    type(c, '01', 1, 2, s * 0.21, '#7b3a10')
-    type(c, '01', 0, 0, s * 0.21, '#ffe199')
+    ring(c, 0, 0, 0.946, held ? paper : '#ffe7a7', 0.018)
+    type(c, '01', 0.012, 0.018, 0.87, '#7b3a10')
+    type(c, '01', 0, 0, 0.87, '#ffe199')
   } else if (index === 15 || index === 20) {
-    c.rotate(0.21 * t + u)
+    c.rotate(0.21 * t + u + yaw)
+    c.scale(1, 0.84 + 0.16 * Math.cos(pitch))
     for (let i = 0; i < 12; i++) {
       const r = index === 15 ? s * (0.369 + 0.016 * Math.sin(t + i)) : s * (0.073 + i * 0.046)
       const start = (i * tau) / 12
@@ -173,7 +196,15 @@ function fallback(
 }
 
 // Fibre-optic windings and relay trajectories remain vector-sharp at any DPR.
-function field(c: CanvasRenderingContext2D, index: number, s: number, t: number, u: number, mx: number) {
+function field(
+  c: CanvasRenderingContext2D,
+  index: number,
+  s: number,
+  t: number,
+  u: number,
+  mx: number,
+  { yaw, pitch, hit }: Gesture,
+) {
   if (index === 15 && renderer) {
     // Follow the same polar projection and lift as each moving armour plate.
     c.rotate(-0.19)
@@ -181,8 +212,13 @@ function field(c: CanvasRenderingContext2D, index: number, s: number, t: number,
     for (let i = 0; i < 12; i++) {
       c.save()
       const a = (i * tau) / 12
-      c.rotate(-a - 0.28 * Math.sin(t * 0.38) - 0.18 * mx - u * 0.6)
-      c.translate(s * 0.44 * (0.796 + 0.049 * Math.sin(t * 1.18 - a) + 0.086 * u), 0)
+      c.rotate(-a - 0.28 * Math.sin(t * 0.38) - 0.18 * mx - u * 0.6 + yaw)
+      c.translate(
+        s *
+          0.44 *
+          (0.796 + 0.049 * Math.sin(t * 1.18 - a) + 0.086 * u + 0.057 * Math.sin(pitch) + 0.048 * hit),
+        0,
+      )
       c.rotate(Math.PI * 0.5)
       const serial = `21 / ${String(i + 1).padStart(2, '0')}`
       type(c, serial, 0, 0.7, s * 0.019, '#ddf3ff6b')
@@ -196,8 +232,8 @@ function field(c: CanvasRenderingContext2D, index: number, s: number, t: number,
     for (let group = 0; group < 4; group++) {
       c.beginPath()
       for (let k = group; k < 24; k += 4) {
-        const phase = t * 0.48 + u + k * 0.021,
-          shift = k * 0.03 + mx
+        const phase = t * 0.48 + u + k * 0.021 + yaw,
+          shift = k * 0.03 + mx + pitch + hit
         const rx = s * (0.32 + k * 0.001),
           ry = s * (0.34 - k * 0.0013)
         c.moveTo(Math.sin(phase) * rx, Math.sin(shift) * ry)
@@ -212,14 +248,14 @@ function field(c: CanvasRenderingContext2D, index: number, s: number, t: number,
     }
   } else if (index === 19) {
     for (let i = 0; i < 11; i++) {
-      const a = (i * tau) / 11 + t * 0.022 + u * 0.055
+      const a = (i * tau) / 11 + t * 0.022 + u * 0.055 + yaw * 0.68
       const b = a + (tau * 3) / 11
       const x = s * (0.106 + Math.cos(a) * 0.383),
         y = s * (0.127 + 0.168 * Math.sin(a - 0.22))
       const bx = s * (0.106 + Math.cos(b) * 0.383),
         by = s * (0.127 + 0.168 * Math.sin(b - 0.22))
       const k = (t * 0.125 + i * 0.16) % 1
-      const h = s * (0.38 + 0.037 * (i % 4))
+      const h = s * (0.38 + 0.037 * (i % 4) + 0.11 * Math.sin(pitch))
       c.beginPath()
       c.moveTo(x, y)
       c.quadraticCurveTo((x + bx) / 2, -h, bx, by)
@@ -236,13 +272,25 @@ function field(c: CanvasRenderingContext2D, index: number, s: number, t: number,
   }
 }
 
-export const reactor: Art = (c, index, w, h, t, u, mx, my) => {
+export function reactor(
+  c: CanvasRenderingContext2D,
+  index: number,
+  w: number,
+  h: number,
+  t: number,
+  u: number,
+  mx: number,
+  my: number,
+  _pics: HTMLImageElement[],
+  gesture: Gesture = idle,
+) {
   const s = Math.min(w, h)
+  const action = t === 0 ? { ...gesture, hit: 0 } : gesture
   c.save()
   if (renderer === undefined) renderer = createMaterial()
-  if (renderer) renderer(c, index, w, h, t, u, mx, my)
+  if (renderer) renderer(c, index, w, h, t, u, mx, my, action)
   c.translate(w * 0.5 + mx * s * 0.028, h * 0.45 + my * s * 0.0295)
-  if (!renderer) fallback(c, index, s, w, h, t, u)
-  field(c, index, s, t, u, mx)
+  if (!renderer) fallback(c, index, s, w, h, t, u, action)
+  field(c, index, s, t, u, mx, action)
   c.restore()
 }

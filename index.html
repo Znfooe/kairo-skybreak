@@ -85,7 +85,7 @@
       <div class="readouts"><div><span>YAW</span><b>00°</b></div><div><span>PITCH</span><b>00°</b></div><div class="barcode"></div></div>
     </div>
     <header class="topbar">
-      <button class="brand" id="home" aria-label="KAIRO，返回首章">
+      <button class="brand" id="home" aria-label="KAIRO，打开章节目录" aria-haspopup="dialog">
         <svg aria-hidden="true"><use href="#brand"/></svg><span>KAIRO</span>
       </button>
       <button id="routes" aria-haspopup="dialog" title="选择互动航线">
@@ -108,7 +108,7 @@
         </button>
       </div>
     </header>
-    <button id="beacon" aria-label="跳跃至行星轨道" title="跳跃至行星轨道" hidden></button>
+    <button id="beacon" aria-label="拨动卫星环带" title="拨动卫星环带" hidden></button>
 
     <section class="hero" aria-label="当前章节">
       <div id="lettering" aria-live="polite" aria-atomic="true">
@@ -166,6 +166,7 @@
     </div>
 
     <canvas id="reel" aria-hidden="true"></canvas>
+    <canvas id="develop" hidden aria-hidden="true"></canvas>
     <div id="forge" role="slider" tabindex="0" aria-label="游隼飞舰实体化进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden>
       <span>左右滑动 · 组装飞舰 <b>50%</b></span>
     </div>
@@ -185,23 +186,22 @@
       <div id="timeline"></div>
     </div>
     <footer class="bottom">
-      <button class="scroll" id="scroll">
-        <span class="round"><svg class="icon down" aria-hidden="true"><use href="#arrow"/></svg></span>
-        <span>SCROLL TO EXPLORE</span>
-      </button>
-      <nav aria-label="章节导航">
+      <div class="scroll" id="scroll">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="2" width="13" height="20" rx="6.5"/><path d="M12 6v4"/></svg>
+        <span id="direction">滚轮推进</span>
+        <span id="action-hint">拖动视角</span>
+      </div>
+      <div class="meter">
         <div class="counter">
           <b id="current">01</b>
-          <div id="scrub" role="slider" aria-label="飞行进度" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="scrub" role="progressbar" aria-label="飞行进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <span class="track"><span></span></span>
           </div>
           <span>28</span>
         </div>
-        <button class="round" id="prev" aria-label="上一镜头"><svg class="icon back" aria-hidden="true"><use href="#arrow"/></svg></button>
-        <button class="round" id="next" aria-label="下一镜头"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
-      </nav>
+      </div>
     </footer>
-    <div id="jump" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><b>ASTRA</b></div>
+    <canvas id="jump" aria-hidden="true" hidden></canvas>
     <div id="telemetry" aria-hidden="true">
       <span class="crosshair"></span>
       <span id="scope">SPECTRUM</span>

@@ -76,7 +76,8 @@ test('R21: the six optics shots share one GPU layer and one embossed mint textur
   for (let n = 15; n <= 20; n++) {
     paint(context, n, 820, 550, 4, 0.25, 0.1, -0.2, [])
     expect(ops.uniform1i).toHaveBeenLastCalledWith('shot', n)
-    expect(ops.uniform4f).toHaveBeenLastCalledWith('screen', 820, 550, 0.25, 4)
+    expect(ops.uniform4f).toHaveBeenCalledWith('screen', 820, 550, 0.25, 4)
+    expect(ops.uniform4f).toHaveBeenCalledWith('gesture', 0, 0, 0, 0)
     expect(ops.uniform2f).toHaveBeenLastCalledWith('pointer', 0.1, -0.2)
     expect(drawImage).toHaveBeenLastCalledWith(layer, 0, 0, 820, 550)
     expect(depth()).toBe(0)
@@ -84,9 +85,45 @@ test('R21: the six optics shots share one GPU layer and one embossed mint textur
   expect(ops.createProgram).toHaveBeenCalledOnce()
   expect(ops.texImage2D).toHaveBeenCalledOnce()
   expect(ops.drawArrays).toHaveBeenCalledTimes(6)
+  const touch = { yaw: 2.3, pitch: -0.83, hit: 0.63, held: true }
+  for (let n = 15; n <= 20; n++) {
+    ops.uniform4f.mockClear()
+    paint(context, n, 820, 550, 2, 0, 0, 0, [], touch)
+    expect(ops.uniform4f).toHaveBeenCalledWith('gesture', 2.3, -0.83, 0.63, 1)
+  }
+  ops.uniform4f.mockClear()
+  paint(context, 18, 820, 550, 0, 0, 0, 0, [], touch)
+  expect(ops.uniform4f).toHaveBeenCalledWith('gesture', 2.3, -0.83, 0, 1)
   layer?.dispatchEvent(new Event('webglcontextlost'))
   paint(context, 17, 820, 550, 4, 0.25, 0.1, -0.2, [])
-  expect(drawImage).toHaveBeenCalledTimes(6)
+  expect(drawImage).toHaveBeenCalledTimes(13)
+})
+
+test('R23: manual rotation still works in a frozen 2D shot, and a toss adds a water pulse', async () => {
+  vi.resetModules()
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  const { reactor: paint } = await import('../src/reactor')
+  const { context, depth } = surface()
+  const scale = vi.fn(),
+    arc = vi.fn(),
+    translate = vi.fn()
+  Object.assign(context, { scale, arc, translate })
+  const draw = (time: number, yaw: number, hit: number) => {
+    arc.mockClear()
+    paint(context, 18, 800, 600, time, 0, 0, 0, [], { yaw, pitch: 0.42, hit, held: false })
+    return {
+      width: scale.mock.calls.at(-1)?.[0],
+      lift: translate.mock.calls.at(-2)?.[1],
+      count: arc.mock.calls.length,
+    }
+  }
+  const resting = draw(0, 0, 0)
+  expect(draw(0, 0, 1)).toEqual(resting)
+  expect(draw(0, 1, 0).width).not.toBeCloseTo(resting.width)
+  const toss = draw(1, 0, 0.5)
+  expect(toss.count).toBeGreaterThan(resting.count)
+  expect(toss.lift).toBeLessThan(resting.lift)
+  expect(depth()).toBe(0)
 })
 
 test.each(['die', 'program', 'shader', 'link'])(

@@ -1,7 +1,6 @@
 import { el } from './controls'
-import { label, LAST, story } from './chronicle'
+import { label, story } from './chronicle'
 import { destinations, previewRoutes } from './routes'
-import { chapterStep } from './motion'
 
 const journal = [
   [
@@ -98,8 +97,8 @@ export function wipe(node: HTMLElement, enter: boolean, reduced: boolean) {
   const frames = reduced
     ? [{ opacity: 0 }, { opacity: 1 }]
     : [
-        { clipPath: 'polygon(115% 0, 115% 0, 100% 100%, 100% 100%)' },
-        { clipPath: 'polygon(0 0, 115% 0, 100% 100%, -15% 100%)' },
+        { opacity: 0, transform: 'scale(1.047)', filter: 'blur(9px) saturate(0.32)' },
+        { opacity: 1, transform: 'scale(1)', filter: 'blur(0px) saturate(1)' },
       ]
   return node.animate(frames, {
     duration: reduced ? 150 : 380,
@@ -112,7 +111,6 @@ export function setupPages(
   current: () => number,
   jump: (index: number, exact?: boolean) => void,
   reduce: MediaQueryList,
-  position?: () => number,
 ) {
   const dialog = el<HTMLDialogElement>('#overlay')
   const cursor = el('#cursor')
@@ -209,7 +207,7 @@ export function setupPages(
     el('#archive h3').textContent = c.id
     showRecord(i, 0)
     el('#archive dl').innerHTML = c.specs.map(([field, v]) => `<dt>${field}</dt><dd>${v}</dd>`).join('')
-    el('#continue span').textContent = i === 3 ? '回到起点' : '下一章'
+    el('#continue span').textContent = '返回画面'
     showArt(i)
     dialog.append(cursor)
     dialog.showModal()
@@ -221,25 +219,10 @@ export function setupPages(
   el('#menu').onclick = () => open(true)
   el('#read').onclick = () => open(false)
   el('#dismiss').onclick = () => close()
-  el('#continue').onclick = () => close(chapterStep(current(), 1))
+  el('#continue').onclick = () => close()
   dialog.oncancel = (e) => {
     e.preventDefault()
     close()
   }
-  el('#beacon').onclick = () => jump(3)
-  el('#home').onclick = () => jump(0)
-  function step(direction: number) {
-    if (!position) return jump(chapterStep(current(), direction))
-    const from = position()
-    const index = direction > 0 ? Math.floor(from + 0.015) + 1 : Math.ceil(from - 0.015) - 1
-    jump((index + LAST + 1) % (LAST + 1), true)
-  }
-  el('#prev').onclick = () => step(-1)
-  el('#next').onclick = el('#scroll').onclick = () => step(1)
-  window.addEventListener('keydown', (e) => {
-    if (dialog.open || e.altKey || e.ctrlKey || e.metaKey) return
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      step(e.key === 'ArrowRight' ? 1 : -1)
-    }
-  })
+  el('#home').onclick = () => open(true)
 }

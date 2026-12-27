@@ -8,7 +8,7 @@ import { missions, previewRoutes } from '../src/routes'
 import { reel, transport } from '../src/reel'
 import { setupPages } from '../src/pages'
 import { layers } from '../src/layers'
-import { manualCamera } from '../src/scrub'
+import { objectInput, readout } from '../src/scrub'
 import { story, LAST } from '../src/chronicle'
 
 const html = readFileSync('index.html', 'utf8')
@@ -106,37 +106,52 @@ test('E01: 28 distinct beats; every chapter, shot and midpoint can be scrubbed b
   expect(transport(5.025).a).toBe(5)
   expect(transport(22.5).target).toBeCloseTo(1.5)
 })
-test('E02: free drag respects the initial axis, cancels on capture loss and allows a touch timeline', () => {
+test('E02: pointer input spins a local object and cannot move the timeline', () => {
   const stage = el('#stage'),
     slider = el('#scrub')
-  const seek = vi.fn(),
-    handoff = vi.fn()
-  vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue(new DOMRect(30, 10, 100, 20))
-  const update = manualCamera(stage, () => 5, seek, handoff)
-  pointer(stage, 'pointerdown', 900, 150)
-  pointer(stage, 'pointermove', 600, 180)
-  expect(seek).toHaveBeenLastCalledWith(5.5)
-  pointer(stage, 'pointerup', 600, 180)
-  pointer(stage, 'pointerdown', 100, 288)
-  pointer(stage, 'pointermove', 100, 0)
-  expect(seek).toHaveBeenLastCalledWith(5.5)
-  pointer(stage, 'lostpointercapture', 100, 0)
-  expect(stage.classList.contains('scrubbing')).toBe(false)
-  pointer(stage, 'pointerdown', 400, 0, 'touch')
-  pointer(slider, 'pointerdown', 80, 0, 'touch')
-  expect(seek).toHaveBeenLastCalledWith(13.5)
-  // A theme or mobile toolbar change must not rebase a captured drag.
-  vi.mocked(slider.getBoundingClientRect).mockReturnValue(new DOMRect(18, 10, 100, 20))
-  pointer(slider, 'pointermove', 80, 0, 'touch')
-  expect(seek).toHaveBeenLastCalledWith(13.5)
-  pointer(slider, 'pointermove', 260, 0, 'touch')
-  expect(seek).toHaveBeenLastCalledWith(27)
-  pointer(slider, 'pointercancel', 260)
-  key('#scrub', 'ArrowRight')
-  expect(seek).toHaveBeenLastCalledWith(5.25)
-  key('#scrub', 'Home')
-  expect(seek).toHaveBeenLastCalledWith(0)
-  update(13.5)
+  let now = 18
+  const stop = vi.fn()
+  const update = objectInput(
+    stage,
+    () => now,
+    () => false,
+    vi.fn(),
+    stop,
+  )
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  readout(13.5)
+  expect(slider.getAttribute('role')).toBe('progressbar')
+  expect(slider.getAttribute('aria-valuenow')).toBe('50')
+  pointer(slider, 'pointerdown', 99)
+  pointer(slider, 'pointermove', 666)
+  pointer(slider, 'pointerup', 666)
+  expect(stop).not.toHaveBeenCalled()
+  pointer(stage, 'pointerdown', 355, 234)
+  pointer(stage, 'pointermove', 615, 344)
+  const grasp = update(16)
+  expect(grasp.held).toBe(true)
+  const angle = grasp.yaw
+  expect(angle).toBeGreaterThan(1)
+  expect(grasp.pitch).not.toBe(0)
+  pointer(stage, 'pointerup', 615, 344)
+  expect(update(45).yaw).toBeGreaterThan(angle)
+  pointer(stage, 'pointerdown', 100, 150)
+  pointer(stage, 'pointerup', 100, 150)
+  expect(update(10).hit).toBeGreaterThan(0.9)
+  expect(update(1200).hit).toBe(0)
+  pointer(stage, 'pointerdown', 50, 55)
+  pointer(stage, 'lostpointercapture', 50, 55)
+  expect(update(16).held).toBe(false)
+  now = 17
+  expect(update(16).yaw).toBe(0)
+  now = 0
+  update(16)
+  el('#beacon').click()
+  expect(update(16).yaw).toBeGreaterThan(0)
+  pointer(stage, 'pointerdown', 200, 300)
+  window.dispatchEvent(new Event('blur'))
+  expect(update(16).held).toBe(false)
+  expect(scroll).not.toHaveBeenCalled()
   expect(slider.getAttribute('aria-valuenow')).toBe('50')
 })
 test('E03: three different routes compose the fourth ending; flight assembly works with touch and keyboard', () => {
@@ -220,16 +235,9 @@ test('E04: planet palette interpolation, readouts, shot stepping and route menu'
     dialog.open = false
   }
   const jump = vi.fn()
-  setupPages(
-    () => 0,
-    jump,
-    { matches: false } as MediaQueryList,
-    () => 0,
-  )
-  el('#prev').click()
-  expect(jump).toHaveBeenLastCalledWith(27, true)
-  el('#next').click()
-  expect(jump).toHaveBeenLastCalledWith(1, true)
+  setupPages(() => 0, jump, { matches: false } as MediaQueryList)
+  el('#scroll').click()
+  expect(jump).not.toHaveBeenCalled()
   el('#routes').click()
   await Promise.resolve()
   expect(el('#paths').hidden).toBe(false)

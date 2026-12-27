@@ -149,17 +149,14 @@ h1 svg { width:100%; aspect-ratio: 5.85; overflow:visible; }
 .secondary:hover svg { transform:scale(1.04); }
 .diagonal { transform:rotate(-45deg); width:1.5em; height:1.5em; }
 .bottom { bottom:max(env(safe-area-inset-bottom),4.9vh); }
-.scroll { gap: 1.2em; font-weight:700; letter-spacing:.12em; position:relative; }
+.scroll { display:flex; align-items:center; gap:.85em; font-weight:700; letter-spacing:.12em; position:relative; }
 .scroll::before {
   content:''; position:absolute; z-index:-1;
   inset:-80% -23%;
   background:radial-gradient(ellipse closest-side,rgba(242,250,255,.95),rgba(242,250,255,.68) 64%,transparent);
 }
 .round { width: var(--height); height: var(--height); border-radius:50%; display:grid; place-items:center; background:white; color:var(--ink); }
-.scroll .round {
-  color:inherit; background:none; width:calc(var(--height) * .8); height:calc(var(--height) * .8);
-  border:1.4px solid currentColor; transition: background .24s var(--ease), color .24s var(--ease);
-}
+
 .down { transform:rotate(90deg); width:50%; height:50%; }
 .up { transform:rotate(-90deg); }
 .back { transform:rotate(180deg); }
@@ -278,7 +275,7 @@ dd { text-align:right; font-weight:700; }
 .load-copy { font-size:12px; justify-content:space-between; letter-spacing:.16em; }
 #cursor { display:none; }
 @media (hover:hover) and (pointer:fine) {
-  .pill:hover, nav .round:hover, .scroll:hover .round, #stage[data-page="2"] nav .round:hover { background:var(--sun); color:var(--ink); }
+  .pill:hover, nav .round:hover,  #stage[data-page="2"] nav .round:hover { background:var(--sun); color:var(--ink); }
   #sound:hover { background:var(--ink); color:white; }
   #chapters button:hover, .brand:hover { color:#ce360d; }
 }
@@ -332,8 +329,8 @@ dd { text-align:right; font-weight:700; }
   .tools { gap:.53em; }
   .menu, .dismiss { padding:0 1.45em; gap:.9em; }
   #sound { padding:0; width:var(--height); }
-  #sound span + span, .scroll > span + span { display:none; }
-  .scroll .round { height:44px; width:44px; }
+  #sound span + span, #direction { display:none; }
+
   .counter { gap:.7em; }
   .track { width:13vw; }
   .primary { height:48px; padding:0 1.3em 0 1.65em; gap:2.3em; }

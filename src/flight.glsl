@@ -10,6 +10,7 @@ uniform vec4 optics; // shutter, roll, aspect, deployment
 uniform vec2 focal;
 uniform float dispersion, blend, mist, portrait, clockTime;
 
+uniform vec4 handling; // pointer spin, pitch, impulse, contact
 uniform vec4 edition; // continuous travel, observatory target, shutter speed, elapsed
 uniform vec4 orbit; // space blend, orbit approach, multispectral sweep, warp
 // PLANET
@@ -21,7 +22,7 @@ vec3 sight(vec3 rgb, vec2 art) {
   float r = length(p);
   float da = max(.00034, fwidth(r));
   float bearing = atan(p.y,p.x+.00001);
-  float a = bearing + clockTime*.045;
+  float a = bearing + clockTime*.045 + handling.x;
   float sky = smoothstep(.08,.17,rgb.b-rgb.r) * (1.-smoothstep(.54,.62,art.x));
   float red = smoothstep(.55,.86,rgb.r-rgb.b);
   float tick = smoothstep(.68,.95,cos(a*192.));
@@ -120,6 +121,10 @@ void main() {
   vec2 d = (a - vec2(.71,.45)) * vec2(1.5,1.);
   float depth = 1. - smoothstep(.18,.52,length(d));
   vec2 offset = pointer * vec2(.009,.014);
+  vec2 grip=vec2(sin(handling.x),sin(handling.y));
+  float dolly=.105*dot(grip,grip)+.125*handling.z;
+  a=mix(a,vec2(.67,.358),dolly)+grip*vec2(.033,-.025);
+  b=mix(b,vec2(.62,.48),dolly)+grip*vec2(.055,-.06);
   a += offset * (.35 + 1.18 * depth);
   vec2 drift = vec2(sin(clockTime*.68),sin(clockTime*.85));
   a += drift*vec2(.0036,.0053)*(.54+depth);
@@ -152,7 +157,8 @@ void main() {
     vec3 ui = sight(rgb,a);
     if (portrait < .5 && length(uv-vec2(.318,.17)-drift*.013) < .162) {
       vec2 m = ((uv-vec2(.318,.17))*scale + pointer * .009) / .046;
-      m = mat2(.946,.325,-.325,.946) * m;
+      float arc=.331+handling.x;
+      m = mat2(cos(arc),sin(arc),-sin(arc),cos(arc))*m/(1.+.8*handling.z);
       float d = length(m);
       vec3 normal = vec3(m.x,-m.y,sqrt(max(0.,1.-d*d)));
       float light = max(0.,dot(normal,vec3(-.6,.74,.05)));
@@ -181,7 +187,7 @@ void main() {
     rgb=mix(rgb,shaft(q,travel,1.-orbit.w,clockTime),strength);
   }
   if (orbit.x > 0.) {
-    vec3 stars = orbitalView(uv + warped * orbit.w * .045, optics.z, pointer, clockTime, orbit.y, portrait);
+    vec3 stars = orbitalView(uv + warped * orbit.w * .045, optics.z, pointer+grip*1.35, clockTime+handling.x*10., orbit.y+handling.z*.63, portrait);
     if(edition.y>.001) {
       float iceWorld=smoothstep(.0,1.,edition.y);
       vec3 blue = stars.bgr * vec3(.48,1.1,1.52) + vec3(.025,.07,.105) * stars.r;
@@ -190,6 +196,8 @@ void main() {
         vec2 centre=mix(vec2(.713,.475),vec2(.5,.30),portrait);
         float size=mix(min(.34,.212*optics.z),min(.34*optics.z,.18),portrait);
         vec2 d=(uv-centre)*scale/size + pointer*.043;
+        float spin=handling.x*.36;
+        d=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*d;
         vec3 hole=singularity(d,clockTime,vec3(.1,.16,.31)*plHash(floor(uv*840.))*step(.996,plHash(floor(uv*840.))));
         stars=mix(stars,hole,smoothstep(1.,2.,edition.y));
       }

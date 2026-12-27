@@ -126,7 +126,7 @@ vec3 orbitalView(vec2 uv, float aspect, vec2 mouse, float clockTime, float appro
     rock += vec3(.25,.1,.041) * max(0.,m.x - m.y) * (1. - normal.z);
     color = mix(color,rock,plTrack(md,.104,px));
   }
-  float angle = .367 + .043 * mouse.x + .05 * (approach - 1.);
+  float angle = .367 + .043 * mouse.x + .05 * (approach - 1.) + handling.x*.43;
   float tilt = .209 + .024 * mouse.y;
   vec2 p = mat2(cos(angle),-sin(angle),sin(angle),cos(angle)) * q;
   vec3 light = normalize(vec3(-.78,.65,-.14));

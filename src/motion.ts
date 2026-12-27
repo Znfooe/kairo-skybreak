@@ -10,7 +10,7 @@ export function ramp(lo: number, hi: number, x: number) {
 export function advanceShot(position: number, goal: number, ms: number) {
   const diff = goal - position
   if (Math.abs(diff) < 0.0005) return goal
-  return position + clamp(diff * (1 - Math.exp(-ms / 43)), -0.11, 0.11)
+  return position + clamp(diff * (1 - Math.exp(-ms / 86)), -0.083, 0.083)
 }
 
 export class RenderBudget {

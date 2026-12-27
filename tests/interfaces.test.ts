@@ -75,7 +75,7 @@ test('D02: assembly, inspection, cruising, interruption and scan have reversible
   d.close()
 })
 
-test('P01: chapter metadata, menu selection, overlay transitions, cyclic keys and archive continuation', async () => {
+test('P01: chapter metadata, menu selection, overlay transitions, read-only progress and archive dismissal', async () => {
   const jump = vi.fn(),
     dialog = el<HTMLDialogElement>('#overlay')
   dialog.animate = vi.fn(() => ({ finished: Promise.resolve() }) as unknown as Animation)
@@ -101,7 +101,7 @@ test('P01: chapter metadata, menu selection, overlay transitions, cyclic keys an
     expect(el('#archive p').textContent).toContain('「')
     el('#continue').click()
     await Promise.resolve()
-    expect(jump).toHaveBeenLastCalledWith((active + 1) % 4)
+    expect(jump).not.toHaveBeenCalled()
     expect(dialog.open).toBe(false)
     active++
   }
@@ -127,14 +127,12 @@ test('P01: chapter metadata, menu selection, overlay transitions, cyclic keys an
   el('#shot-index button:nth-child(6)').click()
   await Promise.resolve()
   expect(jump).toHaveBeenLastCalledWith(5, true)
+  jump.mockClear()
   key('ArrowRight')
-  expect(jump).toHaveBeenLastCalledWith(2)
   key('ArrowLeft')
-  expect(jump).toHaveBeenLastCalledWith(0)
-  for (const [i, button] of ['#prev', '#home', '#next', '#beacon'].entries()) {
-    el(button).click()
-    expect(jump).toHaveBeenLastCalledWith([0, 0, 2, 3][i])
-  }
+  el('#scroll').click()
+  expect(jump).not.toHaveBeenCalled()
+  expect(document.querySelector('#prev,#next')).toBeNull()
 })
 
 test('C01: music state follows actual playback and handles a failed play request', async () => {

@@ -6,7 +6,8 @@ import { createCore } from './core'
 import { Flight, Rotor, composition, RenderBudget, advanceShot } from './motion'
 import { paintTitle, setupPages, wipe } from './pages'
 import { makeScene } from './stage'
-import { manualCamera } from './scrub'
+import { drift } from './emulsion'
+import { objectInput, readout } from './scrub'
 import { layers } from './layers'
 import { inkMode } from './ink'
 import { reel, transport } from './reel'
@@ -109,7 +110,8 @@ function start() {
   resize()
   new ResizeObserver(resize).observe(stage)
   let travel: gsap.core.Tween | undefined
-  const jumpMask = el('#jump')
+  const jumpMask = el<HTMLCanvasElement>('#jump')
+  let paintJump: ReturnType<typeof drift> | undefined
   const cancel = () => {
     jumpMask.hidden = true
     travel?.kill()
@@ -129,16 +131,15 @@ function start() {
     controller.cancel()
   }
   inkMode(handoff)
-  const progress = manualCamera(
+  const grip = objectInput(
     stage,
     () => position,
-    (p) => {
-      cue = p
-      window.scrollTo(0, pin.start + ((pin.end - pin.start) * p) / LAST)
-      ScrollTrigger.update()
-      invalidate()
+    () => reduce.matches,
+    invalidate,
+    () => {
+      cancel()
+      controller.stop()
     },
-    handoff,
   )
   const controller = director(
     rotor,
@@ -173,12 +174,10 @@ function start() {
         if (active !== 2) controller.close()
         paintTitle(active)
       }
-      const sweep = reduced ? 0 : (1 - frame.opacity) * 115
-      title.style.clipPath = `polygon(0 0,${115 - sweep}% 0,${100 - sweep}% 100%,0 100%)`
       inspector.style.opacity = actions.style.opacity = title.style.opacity = String(frame.opacity)
       title.style.transform = reduced ? '' : `translate3d(${(active - transport(position).lens) * 12}%,0,0)`
       actions.style.visibility = frame.opacity < 0.15 ? 'hidden' : 'visible'
-      progress(position)
+      readout(position)
       beacon.hidden = frame.tall || position > 0.34 || scene.hidden
       const labOpacity = transport(position).hub
       model.hidden = Math.abs(position - 14) >= 1 || labOpacity < 0.001
@@ -189,12 +188,20 @@ function start() {
     if (!reduced) elapsed += ms / 1000
     if (!jumpMask.hidden && jumpMask.style.opacity === '1') return
     const state = transport(position)
+    const gesture = grip(ms)
+    const influence = 1 - Math.min(1, Math.max(0, state.offset - 0.24) / 0.26)
+    const handle = {
+      ...gesture,
+      yaw: gesture.yaw * influence,
+      pitch: gesture.pitch * influence,
+      hit: gesture.hit * influence,
+    }
     const extra = showLayers(state.lens, reduced ? 0 : elapsed, lens, reduced, ms, controller.cruise)
     const tint = state.target + extra[1] * Math.max(0, 1 - state.target)
     if (state.a % 7 === 0 || state.b % 7 === 0 || state.a === 22 || state.a === 23)
-      paint(frame, lens, reduced ? 0 : elapsed, controller.scan, [extra[0], tint, extra[2], extra[3]])
+      paint(frame, lens, reduced ? 0 : elapsed, controller.scan, [extra[0], tint, extra[2], extra[3]], handle)
     const power = convert(position, ms, controller.cruise, reduced)
-    drawReel(position, w, h, reduced ? 0 : elapsed, lens, reduced, power)
+    drawReel(position, w, h, reduced ? 0 : elapsed, lens, reduced, power, gesture)
     mission(position, power, controller.cruise)
     if (controller.scan > 0) {
       scope.textContent = `SPECTRUM   //   X ${Math.round(((lens.x + 1) * w) / 2)}   Y ${Math.round(((lens.y + 1) * h) / 2)}`
@@ -206,7 +213,7 @@ function start() {
       core(
         rotor,
         frame.size,
-        reduced ? 0 : (position - 14) * 1.65 + 0.29 * Math.sin(elapsed * 0.62) + lens.x * 0.28,
+        reduced ? 0 : (position - 14) * 1.65 + 0.29 * Math.sin(elapsed * 0.62) + lens.x * 0.28 + handle.yaw,
         { spread: Math.min(1, deployed), focus: assembly.focus },
         reduced ? 0 : elapsed,
       )
@@ -258,7 +265,7 @@ function start() {
       }
       travel = gsap.to(pos, {
         y,
-        duration: 0.72 * Math.sqrt(Math.max(1, Math.abs(index - position))),
+        duration: Math.min(1.72, 0.86 * Math.sqrt(Math.max(1, distance))),
         onComplete: () => {
           jumpMask.hidden = true
           travel = undefined
@@ -270,18 +277,14 @@ function start() {
             const t = (pos.y - start) / (y - start)
             const radius = Math.min(1, Math.min(t, 1 - t) * distance * 1.4)
             jumpMask.style.opacity = String(radius)
-            jumpMask.style.setProperty('--z', String(t))
+            paintJump ??= drift(jumpMask)
+            paintJump(t)
           }
         },
       })
     }
   }
-  setupPages(
-    () => active,
-    jump,
-    reduce,
-    () => position,
-  )
+  setupPages(() => active, jump, reduce)
   el('#ending').onclick = () => jump(LAST, true)
   ScrollTrigger.refresh()
   const initial = Number(new URLSearchParams(location.search).get('shot'))

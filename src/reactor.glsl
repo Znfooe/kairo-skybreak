@@ -3,6 +3,7 @@ precision highp float;
 out vec4 color;
 uniform vec4 screen; // pixel width, pixel height, relative scroll, seconds
 uniform vec2 pointer;
+uniform vec4 gesture; // accumulated yaw, pitch, remaining toss phase, held
 uniform int shot;
 uniform sampler2D die;
 #define T screen.w
@@ -82,8 +83,8 @@ vec3 stone(vec3 p,vec3 d,out vec3 enter,out vec3 leave) {
 }
 vec3 prism(vec2 p) {
   vec2 q=p*1.42;
-  float a=.42+.16*sin(T*.41)+U*.48+pointer.x*.29;
-  float b=-.32+.13*cos(T*.52)-pointer.y*.22;
+  float a=.42+.16*sin(T*.41)+U*.48+pointer.x*.29+gesture.x;
+  float b=-.32+.13*cos(T*.52)-pointer.y*.22+gesture.y;
   mat3 rot=mat3(turn(.32+U*.26));
   rot=mat3(cos(a),0,sin(a),0,1,0,-sin(a),0,cos(a))*rot;
   rot=mat3(1,0,0,0,cos(b),-sin(b),0,sin(b),cos(b))*rot;
@@ -155,33 +156,53 @@ vec3 ripple(vec2 p) {
   float phase=r*35.-T*3.28-U*9.+.29*noise(q*9.+T*.27);
   float wave=sin(phase+.31*sin(phase*.23))*.72+.22*cos(phase*1.92)+.14*sin(phase*.551);
   float ripples=wave/(1.+r*r*2.8);
+  float hit=gesture.z;
+  float flight=4.*hit*(1.-hit);
+  float front=r-(1.-hit)*1.86;
+  float rebound=r-max(0.,.23-hit)*2.46;
+  float impulse=exp(-sq(front*4.))*hit+.9*exp(-sq(rebound*6.))*flight;
+  ripples+=impulse*cos(front*27.)*.67+.043*sin(gesture.y)*sin(phase*.7);
   ripples+=.009*(noise(q*vec2(33.,158.)+.4*T)-.5);
   float rippleLight=cloud(q*vec2(1.3,5.2));
   vec3 n=normalize(vec3(q.x/r*ripples,1.,q.y/r*ripples+.032*rippleLight));
   vec3 v=reflect(normalize(vec3(water.x*.36,-.31,-1.)),n);
   vec3 c=studio(v)*vec3(.18,.37,.51);
   c+=ice*.18*exp(-abs(v.y-.4)*19.);
+  c+=warm*impulse*.58;
   c+=warm*.74*exp(-abs(v.x)*7.)*smoothstep(-.1,.61,v.y);
   c+=warm*exp(-sq((q.x+v.x*.34)*4.))*exp(-abs(q.y+.5)*1.47)*(.54+.4*sin(phase));
   c*=.56+.63*rippleLight;
   c*=.55+.45*smoothstep(.02,.61,r);
   vec3 backdrop=vec3(.015,.03,.049)+ice*exp(-length(p-vec2(-.32,.33))*2.1)*.32;
   c=mix(c,backdrop,smoothstep(.04,.61,water.y));
-  float lift=.088+.21*sq(sin(T*1.3+U*1.1));
-  float lean=.73+.19*sin(T*.57+U)+.055*pointer.y;
-  vec2 b=turn(-.29+.17*sin(.66*T)+pointer.x*.16)*(p-vec2(0.,lift));
-  float radius=.44;
-  vec2 face=vec2(b.x/lean,b.y)/radius;
+  float lift=.16+.069*sin(T*1.3+U*1.1)+.076*sin(gesture.y)+.238*flight;
+  float spin=gesture.x-.74+.24*sin(T*.57+U)-TAU*hit*hit;
+  float lean=cos(spin), side=sin(spin);
+  float roll=-.29+.17*sin(.66*T)+pointer.x*.16+.21*sin(gesture.y)-.27*flight;
+  vec2 b=turn(roll)*(p-vec2(0.,lift))/.44;
+  // Orthographic finite cylinder: the two end caps project to ellipses
+  // separated by the true projected thickness of the reeded edge.
+  float halfWidth=.071*side*sign(lean);
+  float chord=sqrt(max(0.,1.-b.y*b.y));
+  float reach=abs(lean)*chord;
+  float diff=abs(b.x)-reach-abs(halfWidth);
+  float aa=4.5/min(screen.x,screen.y);
+  float distanceToRim=max(abs(b.y)-1.,diff);
+  if(distanceToRim>aa) return c;
+  float mask=1.-smoothstep(-aa,aa,distanceToRim);
+  float lip=abs(b.x-halfWidth)-reach;
+  float groovedAngle=asin(clamp(b.y,-1.,1.))*148.;
+  float grooves=sin(groovedAngle)*smoothstep(.09,.58,chord);
+  vec3 rimNormal=vec3(-sign(halfWidth)*abs(lean)*chord,b.y,abs(side)*chord);
+  vec3 rimLight=studio(reflect(vec3(0.,0.,-1.),rimNormal));
+  float grain=.59+.21*grooves+.12*sin(17.*b.y+spin);
+  vec3 rim=vec3(1.,.64,.25)*(grain+.29*rimLight);
+  rim+=warm*.39*band(diff+.005,.006,aa);
+  rim*=.73+.27*chord;
+  if(lip>aa || abs(lean)<.002) return mix(c,rim,mask);
+  vec2 face=vec2((b.x-halfWidth)/max(.002,abs(lean)),b.y);
   float edge=length(face);
-  vec2 side=face-vec2(.12,0.);
-  float dist=length(vec2(clamp(face.x,0.,.12)-face.x,face.y));
-  if (dist>1.012) return c;
   vec3 gold=vec3(1.25,.79,.29);
-  if (edge>1.) {
-    float grooves=sin(atan(side.y,side.x)*168.);
-    vec3 rim=vec3(1.,.65,.29)*(.54+.23*grooves+.18*sin(24.*side.y));
-    return mix(c,rim,1.-smoothstep(.994,1.008,dist));
-  }
   vec2 coin=turn(.19*sin(T*.72)+U*.82)*face;
   vec2 uv=vec2(.5)+coin*vec2(.49,-.49);
   vec2 e=vec2(.0025,0.);
@@ -195,14 +216,16 @@ vec3 ripple(vec2 p) {
   vec3 normal=normalize(vec3(-dv,1.));
   vec3 light=normalize(vec3(-.71,.63,.57));
   float sheen=dot(normal,light);
-  float stripe=dot(coin,vec2(.84,-.47))+.36*sin(T*1.3);
+  float stripe=dot(coin,vec2(.84,-.47))+.36*sin(T*1.3)+.48*sin(spin+.74);
   vec3 env=studio(reflect(vec3(.27+stripe*.62,-.07,-1.),normal));
   vec3 finish=gold*(.22+.47*sheen+.13*raised+.14*speck+.26*patina+etch);
   finish+=gold*(.05+.36*raised)*env;
   finish+=vec3(1.,.87,.52)*(.31*exp(-sq((stripe+.51)*5.))+.48*pow(sat(sheen),8.));
   finish*=.68+.32*smoothstep(.08,.62,patina+raised*.18);
   finish*=.58+.42*smoothstep(-.92,.27,stripe);
-  return finish;
+  finish*=.58+.42*abs(lean);
+  finish+=warm*(.5+.45*gesture.w)*band(edge-.972,.008,.008);
+  return mix(c,mix(finish,rim,smoothstep(-aa,aa,lip)),mask);
 }
 
 // Turned steel, nested aperture blades, an annular track and a set of
@@ -220,7 +243,7 @@ vec3 shell(vec2 p) {
   p.y*=1.09;
   float r=length(p), a=atan(p.y,p.x);
   float aa=.0028;
-  float rotation=.28*sin(T*.38)+.18*pointer.x+U*.6;
+  float rotation=.28*sin(T*.38)+.18*pointer.x+U*.6-gesture.x;
   vec3 m=metal(p,r,a,rotation);
   vec3 c=vec3(.009,.019,.031)+vec3(.08,.25,.37)*exp(-r*2.2)*cloud(p*2.);
   c+=m*.16*band(r-.709,.229,.012);
@@ -246,7 +269,7 @@ vec3 shell(vec2 p) {
   }
   float id=floor((a-rotation)*12./TAU+.5);
   float theta=a-rotation-id*TAU/12.;
-  float offset=.049*sin(T*1.18-id*.524)+.086*U;
+  float offset=.049*sin(T*1.18-id*TAU/12.)+.086*U+.057*sin(gesture.y)+.048*gesture.z;
   vec2 local=vec2(theta*.76,r-.768-offset);
   vec2 d=abs(local);
   float field=max(box(local,vec2(.175,.139))-.009,(d.x+d.y-.288)*.707);
@@ -278,8 +301,8 @@ vec3 shell(vec2 p) {
 }
 
 vec3 resonance(vec2 p) {
-  float r=length(p),a=atan(p.y,p.x);
-  vec3 m=metal(p,r,a,.35*T);
+  float r=length(p),a=atan(p.y,p.x)+gesture.x;
+  vec3 m=metal(p,r,a,.35*T+gesture.y);
   vec3 c=vec3(.004,.035,.033)+vec3(.01,.22,.195)*exp(-r*1.75)*cloud(p*3.);
   c+=m*(.17+.11*sin(r*265.))*band(r-.32,.126,.005);
   c+=m*(band(r-.218,.012,.005)+band(r-.457,.005,.002));
@@ -297,7 +320,9 @@ vec3 synapse(vec2 p) {
   float sun=length(p-vec2(-.61,.015));
   if(r<1.){
     vec3 normal=vec3(q,sqrt(1.-r*r));
-    vec2 world=vec2(atan(normal.x,normal.z)+T*.017+U*.26, asin(normal.y));
+    normal.yz=turn(.55*gesture.y)*normal.yz;
+    vec2 world=vec2(atan(normal.x,normal.z)+T*.017+U*.26-.68*gesture.x, asin(clamp(normal.y,-1.,1.)));
+    normal.yz=turn(-.55*gesture.y)*normal.yz;
     float land=cloud(world*3.8+vec2(5.,9.));
     float swell=cloud(world*13.+land*2.1);
     float coast=land+.27*swell-.64;
@@ -316,7 +341,7 @@ vec3 synapse(vec2 p) {
 }
 vec3 ignition(vec2 p) {
   float r=max(.002,length(p)),a=atan(p.y,p.x);
-  float z=log(r)*3.-T*.74-U*4.;
+  float z=log(r)*3.-T*.74-U*4.-gesture.y-gesture.z;
   float panel=fract(z);
   float blade=fract(a*28./TAU+floor(z)*.05);
   vec3 metalwork=metal(p,r,a,.2*T);
@@ -342,7 +367,7 @@ void main(){
   else if(shot==17) c=prism(p);
   else if(shot==18) c=ripple(p);
   else if(shot==19) c=synapse(p);
-  else c=ignition(turn(U*.6+.13*T)*p);
+  else c=ignition(turn(U*.6+.13*T+gesture.x)*p);
   c*=.46+.54*smoothstep(0.,.31,uv.y);
   c*=1.-.68*smoothstep(.79,1.,uv.y);
   c+=.014*(hash(gl_FragCoord.xy)-.5);

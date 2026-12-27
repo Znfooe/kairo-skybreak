@@ -1,84 +1,115 @@
 import { el } from './controls'
-import { clamp } from './motion'
+import { clamp, Rotor } from './motion'
+import { LAST, story } from './chronicle'
 
-// Free transport: no snap points. Dragging and the track write to the same
-// document scroll position as the wheel, including intermediate frames.
-export function manualCamera(
+// An indicator only. No scroll/seek API is available to pointer gestures.
+export function readout(position: number) {
+  const fraction = position / LAST
+  const display = el('#scrub')
+  el('.track span').style.transform = `scaleX(${fraction})`
+  display.style.setProperty('--playhead', `${fraction * 100}%`)
+  display.setAttribute('aria-valuenow', String(Math.round(fraction * 100)))
+  display.setAttribute('aria-valuetext', story[Math.round(position)][1])
+}
+
+export type Grip = { yaw: number; pitch: number; held: boolean; hit: number }
+export const rest: Grip = { yaw: 0, pitch: 0, held: false, hit: 0 }
+
+export function objectInput(
   stage: HTMLElement,
   current: () => number,
-  seek: (p: number) => void,
-  handoff: () => void,
+  quiet: () => boolean,
+  invalidate: () => void,
+  stopTour: () => void,
 ) {
-  const slider = el('#scrub')
-  const line = el('.track span')
-  let capture: DOMRect
-  let id = -1,
+  const rotor = new Rotor()
+  stage.dataset.grabbed = 'false'
+  rotor.yaw = rotor.pitch = 0
+  let shot = Math.round(current()),
+    pointer = -1,
+    travel = 0,
     x = 0,
     y = 0,
-    origin = 0,
-    axis = 0,
-    track = false
-  function move(e: PointerEvent) {
-    if (e.pointerId !== id) return
-    if (track) {
-      seek(27 * clamp((e.clientX - capture.left) / Math.max(1, capture.width)))
-      return
-    }
-    const dx = x - e.clientX,
-      dy = y - e.clientY
-    if (axis === 0 && Math.hypot(dx, dy) > 3) axis = Math.abs(dx) > Math.abs(dy) ? 1 : 2
-    if (axis)
-      seek(
-        clamp(
-          origin + (axis === 1 ? dx / (stage.offsetWidth * 0.6) : dy / (stage.offsetHeight * 0.72)),
-          0,
-          27,
-        ),
-      )
+    time = 0,
+    hit = 0
+  function release() {
+    const id = pointer
+    pointer = -1
+    if (id >= 0 && stage.hasPointerCapture?.(id)) stage.releasePointerCapture(id)
+    stage.dataset.grabbed = 'false'
+  }
+  function reset() {
+    release()
+    rotor.stop()
+    hit = rotor.yaw = rotor.pitch = 0
+    invalidate()
+  }
+  function tap() {
+    rotor.stop()
+    rotor.yaw += shot === 18 ? 0.37 : 1.07
+    hit = quiet() ? 0 : 1
+    if (!quiet() && shot !== 18) rotor.vx = 0.0025
+    invalidate()
   }
   stage.addEventListener('pointerdown', (e) => {
-    if (id !== -1 || e.button !== 0 || !(e.target instanceof Element) || e.target.closest('button')) return
-    track = slider.contains(e.target)
-    if (!track && e.pointerType === 'touch') return
-    if (track) capture = slider.getBoundingClientRect()
-    handoff()
-    id = e.pointerId
-    stage.setPointerCapture(id)
+    if (pointer !== -1 || e.button !== 0 || !(e.target instanceof Element)) return
+    if (e.target.closest('button,.topbar,.bottom,#ink,#forge,#mission,#cinema')) return
+    if (stage.classList.contains('inking')) return
+    stopTour()
+    rotor.stop()
+    time = e.timeStamp
+    pointer = e.pointerId
+    travel = 0
     x = e.clientX
     y = e.clientY
-    origin = current()
-    axis = 0
-    stage.classList.add('scrubbing')
-    if (track) move(e)
+    stage.setPointerCapture(pointer)
+    stage.dataset.grabbed = 'true'
+    invalidate()
   })
-  stage.addEventListener('pointermove', move)
+  stage.addEventListener('pointermove', (e) => {
+    if (pointer !== e.pointerId) return
+    const dx = e.clientX - x,
+      dy = e.clientY - y
+    travel += Math.hypot(dx, dy)
+    if (travel < 3) return
+    const sensitivity =
+      (shot === 18 ? 8.3 : 5.35) / Math.max(1, Math.min(stage.offsetWidth, stage.offsetHeight))
+    rotor.drag(dx * sensitivity, dy * sensitivity, Math.max(9, e.timeStamp - time))
+    rotor.pitch = clamp(rotor.pitch, -1.45, 1.45)
+    x = e.clientX
+    y = e.clientY
+    time = e.timeStamp
+    invalidate()
+  })
   function end(e: PointerEvent) {
-    if (id !== e.pointerId) return
-    id = -1
-    stage.classList.remove('scrubbing')
+    if (pointer !== e.pointerId) return
+    release()
+    if (quiet() || e.type !== 'pointerup' || e.timeStamp - time > 145) rotor.stop()
+    if (travel < 3 && e.type === 'pointerup') tap()
+    invalidate()
   }
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
-    stage.addEventListener(type, end)
-  slider.addEventListener('keydown', (e) => {
-    const p = current()
-    const positions: Record<string, number> = {
-      Home: 0,
-      End: 27,
-      ArrowRight: p + 0.25,
-      ArrowLeft: p - 0.25,
-      ArrowUp: p + 0.25,
-      ArrowDown: p - 0.25,
-    }
-    if (positions[e.key] === undefined) return
-    e.preventDefault()
-    e.stopPropagation()
-    handoff()
-    seek(clamp(positions[e.key], 0, 27))
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
+    stage.addEventListener(name, end)
+  window.addEventListener('blur', () => {
+    release()
+    rotor.stop()
+    invalidate()
   })
-  return (position: number) => {
-    const fraction = position / 27
-    line.style.transform = `scaleX(${fraction})`
-    slider.style.setProperty('--playhead', `${fraction * 100}%`)
-    slider.setAttribute('aria-valuenow', String(Math.round(fraction * 100)))
+  el('#beacon').onclick = () => {
+    stopTour()
+    tap()
+  }
+  return (ms: number): Grip => {
+    const index = Math.round(current())
+    if (index !== shot) {
+      shot = index
+      reset()
+    }
+    if (pointer === -1 && !quiet()) rotor.tick(ms)
+    rotor.pitch = clamp(rotor.pitch, -1.45, 1.45)
+    hit = quiet() ? 0 : Math.max(0, hit - ms / 1000)
+    const a = rotor.yaw.toFixed(3)
+    if (stage.dataset.angle !== a) stage.dataset.angle = a
+    return { yaw: rotor.yaw, pitch: rotor.pitch, held: pointer !== -1, hit }
   }
 }

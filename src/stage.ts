@@ -1,5 +1,6 @@
 import fragment from './flight.glsl?raw'
 import planet from './planet.glsl?raw'
+import { rest } from './scrub'
 import type { Composition, Flight } from './motion'
 
 const vertex = `#version 300 es
@@ -55,6 +56,7 @@ function createScene(canvas: HTMLCanvasElement, assets: HTMLImageElement[]) {
     tall: loc('portrait'),
     time: loc('clockTime'),
     edition: loc('edition'),
+    handling: loc('handling'),
     orbit: loc('orbit'),
     optics: loc('optics'),
     focal: loc('focal'),
@@ -65,6 +67,7 @@ function createScene(canvas: HTMLCanvasElement, assets: HTMLImageElement[]) {
     time: number,
     scan = 0,
     extra: readonly [number, number, number, number] = [0, 0, 0, 0],
+    grip = rest,
   ) => {
     gl.viewport(0, 0, canvas.width, canvas.height)
     gl.uniform4fv(u.a, c.pilot)
@@ -76,6 +79,7 @@ function createScene(canvas: HTMLCanvasElement, assets: HTMLImageElement[]) {
     gl.uniform1f(u.tall, +c.tall)
     gl.uniform1f(u.time, time)
     gl.uniform4f(u.edition, ...extra)
+    gl.uniform4f(u.handling, grip.yaw, grip.pitch, grip.hit, grip.held ? 1 : 0)
     gl.uniform4f(u.orbit, c.space, c.approach, scan, c.warp)
     gl.uniform4f(u.optics, c.pulse, c.roll, c.aspect, c.reveal)
     gl.uniform2f(u.focal, c.focalX, c.focalY)
@@ -116,8 +120,11 @@ export function makeScene(
     time: number,
     scan = 0,
     extra: readonly [number, number, number, number] = [0, 0, 0, 0],
+    grip = rest,
   ) => {
-    if (render) return render(c, mouse, time, scan, extra)
+    if (render) return render(c, mouse, time, scan, extra, grip)
+    const factor = 1 + 0.048 * Math.abs(Math.sin(grip.yaw)) + 0.028 * Math.abs(grip.pitch)
+    poster.style.transform = `scale(${factor}) rotate(${Math.sin(grip.yaw) * 1.5}deg)`
     poster.classList.toggle('orbit-preview', c.space >= 0.5)
     poster.classList.toggle('lab-preview', c.mist > 0.5 && c.space < 0.5)
     poster.style.filter = scan > 0.5 && c.space < 0.5 ? 'invert(1) hue-rotate(150deg)' : ''

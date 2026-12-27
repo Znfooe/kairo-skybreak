@@ -74,7 +74,7 @@ export function director(
     stage.classList.remove('cruising')
     vision(manual)
     inspect(false)
-    if (focused) el('#scroll').focus({ preventScroll: true })
+    if (focused) el('#menu').focus({ preventScroll: true })
   }
   function cancel() {
     stop()
@@ -102,7 +102,7 @@ export function director(
     btn.onclick = () => inspect(true, i)
   })
   el('#stop').onclick = stop
-  for (const selector of ['#read', '#menu', '#drag', '#routes']) {
+  for (const selector of ['#home', '#read', '#menu', '#drag', '#routes', '#forge']) {
     el(selector).addEventListener('pointerdown', stop)
     el(selector).addEventListener('click', stop)
   }
@@ -151,6 +151,7 @@ export function director(
     tick,
     model,
     cancel,
+    stop,
     close: () => inspect(false),
     get cruise() {
       return seconds >= 0

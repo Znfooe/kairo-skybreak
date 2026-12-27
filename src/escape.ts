@@ -34,7 +34,7 @@ export const escapeArt: Art = (c, index, w, h, t, u, mx, my, pics) => {
     c.translate(x, y)
     for (let i = -10; i <= 10; i++) line(c, '#173453', 1, -w, (s * i) / 18, w, (s * i) / 18)
     for (let i = -30; i <= 30; i++) line(c, '#173453', 1, (s * i) / 18, -h, (s * i) / 18, h)
-    type(c, '104.7', 0, -s * 0.18, s * 0.32, '#143655')
+    type(c, (104.7 + 3.7 * mx).toFixed(1), 0, -s * 0.18, s * 0.32, '#143655')
     for (let j = 0; j < 53; j++) {
       c.beginPath()
       for (let i = 0; i <= 240; i++) {
@@ -66,7 +66,7 @@ export const escapeArt: Art = (c, index, w, h, t, u, mx, my, pics) => {
     const side = s * 0.62
     c.save()
     c.translate(x, y)
-    c.rotate(0.123 + mx * 0.12)
+    c.rotate(0.123 + mx * 0.19 + my * 0.08)
     c.fillStyle = paper
     c.fillRect(-side * 0.52, -side * 0.53, 1.04 * side, side * 1.14)
     c.beginPath()
