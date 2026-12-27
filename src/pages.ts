@@ -151,6 +151,7 @@ export function setupPages(
     await wipe(dialog, false, reduce.matches)
     document.body.append(cursor)
     dialog.close()
+    dialog.classList.remove('routing')
     busy = false
     if (index !== undefined) {
       if (exact) jump(index, true)

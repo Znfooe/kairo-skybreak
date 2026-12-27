@@ -678,9 +678,11 @@ body {
 #stage.insert .scroll .round {
   border: 0;
 }
+#stage .counter {
+  padding: 0 1em;
+}
 #stage.insert .counter {
   background: #050d1be8;
-  padding: 0 1em;
 }
 #stage.spectral #reel {
   filter: invert(0.88) hue-rotate(170deg) contrast(1.23) saturate(1.5);
@@ -757,7 +759,7 @@ body {
   #stage.insert .scroll {
     padding: 0;
   }
-  #stage.insert .counter {
+  #stage .counter {
     padding: 0 0.3em;
   }
 }
@@ -868,7 +870,7 @@ body {
   padding: 0 1em;
   margin-left: 0.75em;
 }
-#overlay.routing {
+#overlay[open].routing {
   display: block;
   background: #061123;
   color: #eefbff;

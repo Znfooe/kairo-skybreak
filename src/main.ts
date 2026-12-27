@@ -180,8 +180,8 @@ function start() {
       actions.style.visibility = frame.opacity < 0.15 ? 'hidden' : 'visible'
       progress(position)
       beacon.hidden = frame.tall || position > 0.34 || scene.hidden
-      model.hidden = Math.abs(position - 14) >= 1.1
       const labOpacity = transport(position).hub
+      model.hidden = Math.abs(position - 14) >= 1 || labOpacity < 0.001
       model.style.opacity = String(labOpacity)
       model.inert = labOpacity < 0.48
       model.style.transform = `translate(-50%,-50%) scale(${reduced ? 1 : 0.68 + labOpacity * 0.32})`
@@ -191,7 +191,7 @@ function start() {
     const state = transport(position)
     const extra = showLayers(state.lens, reduced ? 0 : elapsed, lens, reduced, ms, controller.cruise)
     const tint = state.target + extra[1] * Math.max(0, 1 - state.target)
-    if (state.a % 7 === 0 || state.b % 7 === 0 || state.a === 15 || state.a === 22 || state.a === 23)
+    if (state.a % 7 === 0 || state.b % 7 === 0 || state.a === 22 || state.a === 23)
       paint(frame, lens, reduced ? 0 : elapsed, controller.scan, [extra[0], tint, extra[2], extra[3]])
     const power = convert(position, ms, controller.cruise, reduced)
     drawReel(position, w, h, reduced ? 0 : elapsed, lens, reduced, power)

@@ -125,6 +125,10 @@ test('E02: free drag respects the initial axis, cancels on capture loss and allo
   pointer(stage, 'pointerdown', 400, 0, 'touch')
   pointer(slider, 'pointerdown', 80, 0, 'touch')
   expect(seek).toHaveBeenLastCalledWith(13.5)
+  // A theme or mobile toolbar change must not rebase a captured drag.
+  vi.mocked(slider.getBoundingClientRect).mockReturnValue(new DOMRect(18, 10, 100, 20))
+  pointer(slider, 'pointermove', 80, 0, 'touch')
+  expect(seek).toHaveBeenLastCalledWith(13.5)
   pointer(slider, 'pointermove', 260, 0, 'touch')
   expect(seek).toHaveBeenLastCalledWith(27)
   pointer(slider, 'pointercancel', 260)
@@ -165,6 +169,9 @@ test('E03: three different routes compose the fourth ending; flight assembly wor
     button.click()
   })
   expect(el('#routes b').textContent).toBe('2/3')
+  el('#buoys button').click()
+  expect(el('#mission-log p').textContent).toBe('夜港已获准降落')
+  expect(el('#buoys button').getAttribute('aria-pressed')).toBe('true')
   m(24, 0, false)
   el('#buoys button:last-child').click()
   expect(el('#mission-log p').textContent).toContain('下一座')
@@ -172,12 +179,28 @@ test('E03: three different routes compose the fourth ending; flight assembly wor
     button.click()
   })
   expect(el('#routes b').textContent).toBe('3/3')
+  el('#buoys button').click()
+  expect(el('#mission-log p').textContent).toBe('星图已连通')
   expect(document.querySelectorAll('#buoys i.lit').length).toBe(4)
   m(27, 0, false)
   expect(el('#mission-log p').textContent).toBe('最终通信')
   el('#return-map').click()
   m(5, 1, true)
   expect(el('#mission').hidden).toBe(true)
+})
+test.each([
+  [11, '夜港的灯火'],
+  [24, '父亲的航迹'],
+] as const)('E06: independent ending for route %i', (pos, expected) => {
+  const m = missions(vi.fn())
+  m(pos, 0, false)
+  const markers = document.querySelectorAll<HTMLButtonElement>('#buoys button')
+  for (const item of markers) item.click()
+  expect([...markers].every((b) => b.disabled)).toBe(true)
+  m(27, 0, false)
+  expect(el('#subtitle p').textContent).toContain(expected)
+  m(pos, 0, false)
+  expect(el<HTMLButtonElement>('#buoys button').disabled).toBe(false)
 })
 test('E04: planet palette interpolation, readouts, shot stepping and route menu', async () => {
   canvas()
@@ -213,6 +236,8 @@ test('E04: planet palette interpolation, readouts, shot stepping and route menu'
   el('#paths button:nth-child(2)').click()
   await Promise.resolve()
   expect(jump).toHaveBeenLastCalledWith(11, true)
+  expect(dialog.open).toBe(false)
+  expect(dialog.classList.contains('routing')).toBe(false)
 })
 
 test('E05: lathed alloy uses finite mesh positions, four depth groups and handles context loss', () => {

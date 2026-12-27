@@ -11,6 +11,7 @@ export function manualCamera(
 ) {
   const slider = el('#scrub')
   const line = el('.track span')
+  let capture: DOMRect
   let id = -1,
     x = 0,
     y = 0,
@@ -20,8 +21,7 @@ export function manualCamera(
   function move(e: PointerEvent) {
     if (e.pointerId !== id) return
     if (track) {
-      const rect = slider.getBoundingClientRect()
-      seek(27 * clamp((e.clientX - rect.left) / rect.width))
+      seek(27 * clamp((e.clientX - capture.left) / Math.max(1, capture.width)))
       return
     }
     const dx = x - e.clientX,
@@ -40,6 +40,7 @@ export function manualCamera(
     if (id !== -1 || e.button !== 0 || !(e.target instanceof Element) || e.target.closest('button')) return
     track = slider.contains(e.target)
     if (!track && e.pointerType === 'touch') return
+    if (track) capture = slider.getBoundingClientRect()
     handoff()
     id = e.pointerId
     stage.setPointerCapture(id)

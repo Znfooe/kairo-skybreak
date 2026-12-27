@@ -213,18 +213,64 @@ function airframe(c: C, blue: boolean) {
 
 function cache(blue: boolean) {
   const canvas = document.createElement('canvas')
-  canvas.width = 1440
-  canvas.height = 1680
+  canvas.width = 1080
+  canvas.height = 1260
   const c = canvas.getContext('2d')
   if (c) {
-    c.translate(720, 840)
-    c.scale(1.6, 1.6)
+    c.translate(540, 630)
+    c.scale(1.2, 1.2)
+    if (blue) {
+      c.setLineDash([4, 8])
+      ring(c, 0, 0, 426, ice)
+      c.setLineDash([])
+      for (let k = 0; k < 120; k++)
+        line(
+          c,
+          k % 5 ? '#75c9e589' : ice,
+          2,
+          432 * Math.cos((tau * k) / 120),
+          432 * Math.sin((tau * k) / 120),
+          (k % 5 ? 438 : 452) * Math.cos((tau * k) / 120),
+          (k % 5 ? 438 : 452) * Math.sin((tau * k) / 120),
+        )
+      line(c, '#75c9e5', 1, 0, -720, 0, 770)
+    }
     airframe(c, blue)
   }
   return canvas
 }
 
 let hull: HTMLCanvasElement, plan: HTMLCanvasElement
+let blueprint: HTMLCanvasElement | undefined
+let gridWidth = 0,
+  gridHeight = 0
+// The grid, type and markings are independent of the scanner. Rasterize once
+// per viewport, not once per pointer sample.
+function blueprintGrid(w: number, h: number) {
+  blueprint ??= document.createElement('canvas')
+  if (gridWidth === w && gridHeight === h) return blueprint
+  gridWidth = w
+  gridHeight = h
+  const f = Math.min(1.2, Math.sqrt(1350000 / (w * h)))
+  blueprint.width = Math.round(w * f)
+  blueprint.height = Math.round(h * f)
+  const c = blueprint.getContext('2d')
+  if (!c) return blueprint
+  c.scale(f, f)
+  const s = Math.min(w, h),
+    x = w * 0.5,
+    y = h * 0.46
+  c.fillStyle = shade(c, 0, 0, w * 0.65, h, ['#031224', '#0b3451', '#082d53', '#03152b'])
+  c.fillRect(0, 0, w + 1, h + 1)
+  const spacing = s / 22
+  for (let n = -44; n < 45; n++) {
+    const color = n % 5 ? '#6aa7fa21' : '#6aa7fa49'
+    line(c, color, 1, 0, y + n * spacing, w, y + n * spacing)
+    line(c, color, 1, x + n * spacing, 0, x + n * spacing, h)
+  }
+  type(c, 'KX-7', x, y, s * 0.438, '#085381')
+  return blueprint
+}
 function flight(c: C, t: number, power: number, pics: HTMLImageElement[]) {
   const jet = pics[2]
   const real = jet?.naturalWidth ? ramp(0.6, 0.78, power) : 0
@@ -325,44 +371,18 @@ export function drawShip(
     u * 0.21 +
     0.098 * Math.sin(t * 1.12)
   if (power < 0.99) {
-    c.fillStyle = shade(c, 0, 0, w * 0.65, h, ['#031224', '#0b3451', '#082d53', '#03152b'])
-    c.fillRect(0, 0, w, h)
-    const spacing = s / 22
-    for (let n = -44; n < 45; n++) {
-      const color = n % 5 ? '#6aa7fa21' : '#6aa7fa49'
-      line(c, color, 1, 0, y + n * spacing, w, y + n * spacing)
-      line(c, color, 1, x + n * spacing, 0, x + n * spacing, h)
-    }
-    type(c, 'KX-7', x, y, s * 0.438, '#085381')
+    c.drawImage(blueprintGrid(w, h), 0, 0, w, h)
     c.save()
     c.translate(x, y)
     c.rotate(angle)
     c.scale(size / 1000, size / 1000)
-    c.setLineDash([4, 8])
-    ring(c, 0, 0, 426, ice)
-    c.setLineDash([])
-    for (let k = 0; k < 120; k++)
-      line(
-        c,
-        k % 5 ? '#75c9e589' : ice,
-        2,
-        432 * Math.cos((tau * k) / 120),
-        432 * Math.sin((tau * k) / 120),
-        (k % 5 ? 438 : 452) * Math.cos((tau * k) / 120),
-        (k % 5 ? 438 : 452) * Math.sin((tau * k) / 120),
-      )
-    line(c, '#75c9e5', 1, 0, -720, 0, 770)
     c.drawImage(plan, -450, -525, 900, 1050)
     c.restore()
   }
   if (power > 0.001) {
     c.save()
-    const offset = Math.min(0.135 * w, h * 0.128)
     c.beginPath()
-    c.moveTo(0, 0)
-    c.lineTo(cut + offset, 0)
-    c.lineTo(cut - offset, h)
-    c.lineTo(0, h)
+    c.rect(0, 0, Math.max(0, Math.round(cut)), h)
     c.clip()
     const horizon = shade(c, 0, -0.79 * h, -0.08 * w, 1.43 * h, [
       '#020715',
@@ -390,8 +410,8 @@ export function drawShip(
     c.restore()
     if (power < 0.999) {
       c.save()
-      line(c, '#80faff', 4, cut + offset, 0, cut - offset, h)
-      line(c, '#fff', 1.5, cut + offset, 0, cut - offset, h)
+      line(c, '#80faff', 4, cut, 0, cut, h)
+      line(c, '#fff', 1.5, cut, 0, cut, h)
       c.restore()
     }
   }
@@ -437,6 +457,7 @@ export function forge(invalidate: () => void) {
     if (pad.hidden && Math.abs(pos - 5) > 1) target = 0.49
     if (!pad.hidden) {
       const percent = String(Math.round(power * 100))
+      if (pad.dataset.power === percent) return power
       pad.dataset.power = percent
       pad.setAttribute('aria-valuenow', percent)
       pad.style.setProperty('--assembly', `${percent}%`)

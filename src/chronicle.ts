@@ -107,11 +107,9 @@ export function cover(
   const k = Math.max(w / pic.naturalWidth, h / pic.naturalHeight) * scale
   const dw = pic.naturalWidth * k,
     dh = pic.naturalHeight * k
-  c.drawImage(
-    pic,
-    Math.min(0, Math.max(w - dw, w * 0.5 - dw * x)),
-    Math.min(0, Math.max(h - dh, h * 0.5 - dh * y)),
-    dw,
-    dh,
-  )
+  // Crop the source before applying a canvas filter. The preceding triple
+  // exposure can remain visible through the first part of the aircraft wipe.
+  const sx = Math.max(0, Math.min(dw - w, dw * x - w * 0.5)) / k
+  const sy = Math.max(0, Math.min(dh - h, dh * y - h * 0.5)) / k
+  c.drawImage(pic, sx, sy, w / k, h / k, 0, 0, w, h)
 }

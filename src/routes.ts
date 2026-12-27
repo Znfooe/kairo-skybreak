@@ -61,6 +61,7 @@ export function missions(invalidate: () => void) {
   }
   el('#return-map').onclick = () => map.click()
   function win() {
+    for (const b of nodes.querySelectorAll('button')) b.disabled = true
     done.add(mode)
     links[mode].setAttribute('data-complete', 'true')
     el('#routes b').textContent = `${done.size}/3`
