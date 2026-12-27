@@ -22,32 +22,40 @@ export function objectInput(
   invalidate: () => void,
   stopTour: () => void,
 ) {
-  const rotor = new Rotor()
+  // Both sides of a blend must sample the same pose before and after the midpoint.
+  const objects = story.map(() => {
+    const rotor = new Rotor()
+    rotor.yaw = rotor.pitch = 0
+    return { rotor, until: 0 }
+  })
   stage.dataset.grabbed = 'false'
-  rotor.yaw = rotor.pitch = 0
   let shot = Math.round(current()),
+    rotor = objects[shot].rotor,
     pointer = -1,
     travel = 0,
     x = 0,
     y = 0,
     time = 0,
-    hit = 0
+    clock = 0
   function release() {
     const id = pointer
     pointer = -1
     if (id >= 0 && stage.hasPointerCapture?.(id)) stage.releasePointerCapture(id)
     stage.dataset.grabbed = 'false'
   }
-  function reset() {
-    release()
-    rotor.stop()
-    hit = rotor.yaw = rotor.pitch = 0
-    invalidate()
+  function at(index: number): Grip {
+    const { rotor: pose, until } = objects[index]
+    return {
+      yaw: pose.yaw,
+      pitch: pose.pitch,
+      held: index === shot && pointer !== -1,
+      hit: quiet() ? 0 : Math.max(0, (until - clock) / 1000),
+    }
   }
   function tap() {
     rotor.stop()
     rotor.yaw += shot === 18 ? 0.37 : 1.07
-    hit = quiet() ? 0 : 1
+    objects[shot].until = quiet() ? 0 : clock + 1000
     if (!quiet() && shot !== 18) rotor.vx = 0.0025
     invalidate()
   }
@@ -99,17 +107,21 @@ export function objectInput(
     stopTour()
     tap()
   }
-  return (ms: number): Grip => {
+  function update(ms: number): Grip {
+    clock += ms
     const index = Math.round(current())
     if (index !== shot) {
+      release()
+      rotor.stop()
       shot = index
-      reset()
+      rotor = objects[index].rotor
+      invalidate()
     }
     if (pointer === -1 && !quiet()) rotor.tick(ms)
     rotor.pitch = clamp(rotor.pitch, -1.45, 1.45)
-    hit = quiet() ? 0 : Math.max(0, hit - ms / 1000)
     const a = rotor.yaw.toFixed(3)
     if (stage.dataset.angle !== a) stage.dataset.angle = a
-    return { yaw: rotor.yaw, pitch: rotor.pitch, held: pointer !== -1, hit }
+    return at(shot)
   }
+  return Object.assign(update, { at })
 }

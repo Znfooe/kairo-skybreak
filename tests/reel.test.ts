@@ -154,6 +154,38 @@ test('E02: pointer input spins a local object and cannot move the timeline', () 
   expect(scroll).not.toHaveBeenCalled()
   expect(slider.getAttribute('aria-valuenow')).toBe('50')
 })
+test('E08: reversing through a blend preserves both poses and the original toss clock', () => {
+  const stage = el('#stage')
+  let pos = 18.499
+  const input = objectInput(
+    stage,
+    () => pos,
+    () => false,
+    vi.fn(),
+    vi.fn(),
+  )
+  pointer(stage, 'pointerdown', 130, 100)
+  pointer(stage, 'pointermove', 390, 185)
+  const held = input(16)
+  pos = 18.501
+  expect(input(16)).toEqual({ yaw: 0, pitch: 0, held: false, hit: 0 })
+  expect(stage.dataset.grabbed).toBe('false')
+  pos = 18.499
+  expect(input(16)).toEqual({ ...held, held: false })
+  pointer(stage, 'pointerdown', 160, 180)
+  pointer(stage, 'pointerup', 160, 180)
+  const coin = input(125)
+  pos = 18.501
+  input(125)
+  expect(input.at(18)).toEqual({ ...coin, hit: 0.75 })
+  pointer(stage, 'pointerdown', 220, 130)
+  pointer(stage, 'pointermove', 100, 180)
+  const network = input(125)
+  pos = 18.499
+  expect(input(125)).toEqual({ ...coin, hit: 0.5 })
+  expect(input.at(19)).toEqual({ ...network, held: false })
+  expect(input(700)).toEqual({ ...coin, hit: 0 })
+})
 test('E03: three different routes compose the fourth ending; flight assembly works with touch and keyboard', () => {
   canvas()
   previewRoutes()

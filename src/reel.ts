@@ -76,7 +76,6 @@ export function reel(pics: HTMLImageElement[]) {
   const scrollLabel = el('#direction')
   const hint = el('#action-hint')
   const mix = mixer(canvas, el<HTMLCanvasElement>('#develop'))
-  const state: Grip[] = story.map(() => rest)
   let prev = -1,
     boostedAt = -1
   return (
@@ -87,7 +86,7 @@ export function reel(pics: HTMLImageElement[]) {
     lens: Flight,
     reduced: boolean,
     power = 0.5,
-    grip: Grip = rest,
+    pose: (index: number) => Grip = () => rest,
   ) => {
     const { a, b, near, offset, transition, hub } = transport(pos)
     if (prev !== near) {
@@ -116,20 +115,12 @@ export function reel(pics: HTMLImageElement[]) {
     }
     c.setTransform(ratio, 0, 0, ratio, 0, 0)
     c.clearRect(0, 0, w, h)
-    state[near] = grip
     function draw(layer: CanvasRenderingContext2D, i: number) {
       if (i % 7 === 0) return
       layer.save()
       layer.setTransform(ratio, 0, 0, ratio, 0, 0)
       const u = reduced ? 0 : pos - i
-      const amount = 1 - ramp(0.48, 0.92, Math.abs(pos - i))
-      const input = state[i]
-      const g = {
-        yaw: input.yaw * amount,
-        pitch: input.pitch * amount,
-        held: i === near && input.held,
-        hit: i === near ? input.hit : 0,
-      }
+      const g = pose(i)
       const turn = Math.sin(g.yaw) * 0.8,
         dip = Math.sin(g.pitch)
       const impulse = g.hit ** 2

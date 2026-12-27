@@ -201,7 +201,7 @@ function start() {
     if (state.a % 7 === 0 || state.b % 7 === 0 || state.a === 22 || state.a === 23)
       paint(frame, lens, reduced ? 0 : elapsed, controller.scan, [extra[0], tint, extra[2], extra[3]], handle)
     const power = convert(position, ms, controller.cruise, reduced)
-    drawReel(position, w, h, reduced ? 0 : elapsed, lens, reduced, power, gesture)
+    drawReel(position, w, h, reduced ? 0 : elapsed, lens, reduced, power, grip.at)
     mission(position, power, controller.cruise)
     if (controller.scan > 0) {
       scope.textContent = `SPECTRUM   //   X ${Math.round(((lens.x + 1) * w) / 2)}   Y ${Math.round(((lens.y + 1) * h) / 2)}`
