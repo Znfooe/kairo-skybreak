@@ -6,6 +6,34 @@ export function ramp(lo: number, hi: number, x: number) {
   return t * t * (3 - 2 * t)
 }
 
+// Keep every edit reversible and traversable even after a slow GPU frame.
+export function advanceShot(position: number, goal: number, ms: number) {
+  const diff = goal - position
+  if (Math.abs(diff) < 0.0005) return goal
+  return position + clamp(diff * (1 - Math.exp(-ms / 85)), -0.11, 0.11)
+}
+
+export class RenderBudget {
+  private level = 0
+  private slow = 0
+  private quick = 0
+
+  density(w: number, h: number, ratio: number) {
+    const full = Math.min(ratio, 2, Math.sqrt(3600000 / (w * h)))
+    return Math.min(full, Math.max(full * 0.76 ** this.level, Math.sqrt(380000 / (w * h))))
+  }
+
+  observe(ms: number) {
+    this.slow = ms > 38 ? this.slow + 1 : 0
+    this.quick = ms < 20 ? this.quick + 1 : 0
+    if (this.slow >= 8 && this.level < 3) this.level++
+    else if (this.quick >= 120 && this.level > 0) this.level--
+    else return false
+    this.slow = this.quick = 0
+    return true
+  }
+}
+
 export class Flight {
   x = 0
   y = 0
@@ -92,7 +120,7 @@ export function composition(w: number, h: number, p: number, reduced: boolean) {
   const bank = Math.sin(Math.PI * dive)
   const iris = reduced ? 0 : Math.sin(Math.PI * ramp(0.04, 0.94, p))
   const warp = reduced ? 0 : Math.sin(Math.PI * ramp(2.04, 2.96, p))
-  const pulse = Math.max(iris, warp, Math.sin(Math.PI * ramp(1.06, 1.88, p)))
+  const pulse = reduced ? 0 : Math.max(iris, warp, Math.sin(Math.PI * ramp(1.06, 1.88, p)))
   const focalX = tall ? 0.5 : 0.58
   const focalY = tall ? 0.315 : 0.435
   const lerp = (a: number, b: number, t: number) => a + (b - a) * t

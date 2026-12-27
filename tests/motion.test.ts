@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { Flight, Rotor, composition, chapterStep } from '../src/motion'
+import { RenderBudget, advanceShot, Flight, Rotor, composition, chapterStep } from '../src/motion'
 
 test('F01: pointer speed determines refraction and the lens returns to rest', () => {
   const slow = new Flight(),
@@ -37,6 +37,9 @@ test('F03: mobile reduced motion uses a static crop with a usable dial', () => {
   const b = composition(375, 812, 2, true)
   expect(a.pilot).toEqual(b.pilot)
   expect(a.city).toEqual(b.city)
+  for (const p of [0.42, 1.47, 2.55]) {
+    expect(composition(375, 812, p, true)).toMatchObject({ pulse: 0, roll: 0, warp: 0 })
+  }
   expect(b.size).toBeLessThan(375)
   expect(b.modelY + b.size / 2).toBeLessThan(420)
 })
@@ -56,4 +59,25 @@ test('F04: positive drag continues after release, independent of frame rate, the
   expect(fast.vx).toBe(0)
   slow.stop()
   expect(slow.vy).toBe(0)
+})
+
+test('F05: low frame rate lowers only the backing resolution, without skipping an iris transition', () => {
+  const budget = new RenderBudget()
+  expect(budget.density(1280, 720, 1)).toBe(1)
+  expect(budget.observe(120)).toBe(false)
+  for (let i = 0; i < 5; i++) budget.observe(16)
+  expect(budget.density(1280, 720, 1)).toBe(1)
+  for (let i = 0; i < 16; i++) budget.observe(80)
+  expect(budget.density(1280, 720, 1)).toBeLessThan(1)
+  for (let i = 0; i < 250; i++) budget.observe(15)
+  expect(budget.density(1280, 720, 1)).toBe(1)
+  let pos = 0,
+    middle = 0
+  for (let i = 0; i < 32; i++) {
+    pos = advanceShot(pos, 1, 125)
+    if (pos > 0.355 && pos < 0.645) middle++
+  }
+  expect(middle).toBeGreaterThanOrEqual(2)
+  expect(pos).toBe(1)
+  expect(advanceShot(pos, 0, 160)).toBeGreaterThan(0.8)
 })

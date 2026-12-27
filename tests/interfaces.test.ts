@@ -90,6 +90,7 @@ test('P01: chapter metadata, menu selection, overlay transitions, cyclic keys an
   setupPages(() => active, jump, media(true))
   for (const title of ['ASTRA', 'NEXUS', 'HELIX', 'ORBIT']) {
     paintTitle(active)
+    expect(el('#scroll').getAttribute('aria-label')).toBe(active === 3 ? '返回首章' : '滚动至下一章')
     expect(el('#name').textContent).toBe(title)
     el('#read').click()
     await Promise.resolve()

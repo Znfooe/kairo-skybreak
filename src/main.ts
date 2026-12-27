@@ -3,7 +3,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { el, setupAudio, setupInput } from './controls'
 import { director } from './director'
 import { createCore } from './core'
-import { Flight, Rotor, composition } from './motion'
+import { Flight, Rotor, composition, RenderBudget, advanceShot } from './motion'
 import { paintTitle, setupPages, wipe } from './pages'
 import { makeScene } from './stage'
 
@@ -75,12 +75,21 @@ function start() {
   const bar = el('.track span')
   setupAudio()
 
+  const budget = new RenderBudget()
+  function fitBuffer() {
+    const dpr = budget.density(w, h, devicePixelRatio)
+    const width = Math.round(w * dpr),
+      height = Math.round(h * dpr)
+    if (scene.width !== width || scene.height !== height) {
+      scene.width = width
+      scene.height = height
+      dirty = true
+    }
+  }
   function resize() {
     w = stage.offsetWidth
     h = stage.offsetHeight
-    const dpr = Math.min(devicePixelRatio, 2, Math.sqrt(3600000 / (w * h)))
-    scene.width = Math.round(w * dpr)
-    scene.height = Math.round(h * dpr)
+    fitBuffer()
     frame = composition(w, h, position, reduce.matches)
     model.style.cssText = `left:${frame.modelX}px;top:${frame.modelY}px;width:${frame.size}px`
     core(rotor, frame.size)
@@ -111,6 +120,11 @@ function start() {
     },
   })
 
+  function stopSnap() {
+    // ScrollTrigger clears a completed tween with a numeric sentinel.
+    const tween = pin.getTween(true)
+    if (tween) tween.kill()
+  }
   let cue = -1
   const controller = director(
     rotor,
@@ -118,7 +132,7 @@ function start() {
     invalidate,
     (p) => {
       cancel()
-      pin.getTween(true)?.kill()
+      stopSnap()
       cue = p
       window.scrollTo(0, pin.start + ((pin.end - pin.start) * p) / 3)
     },
@@ -127,14 +141,15 @@ function start() {
 
   function draw(ms: number, force = false) {
     const reduced = reduce.matches
-    if (!force && (document.hidden || (overlay.open && !dirty))) return
+    if (!force && document.hidden) return
+    // The modal owns the same pointer. Let it settle even when the scene sleeps.
     update(ms)
+    if (overlay.open && !force) return
     const animated = controller.tick(ms)
     const goal = cue < 0 ? pin.progress * 3 : cue
     cue = -1
-    const diff = goal - position
-    const next =
-      force || reduced || Math.abs(diff) < 0.0005 ? goal : position + diff * (1 - Math.exp(-ms / 85))
+    if (!reduced && !scene.hidden && budget.observe(ms)) fitBuffer()
+    const next = force || reduced ? goal : advanceShot(position, goal, ms)
     const changed = next !== position || dirty || animated
     if (changed) {
       position = next
@@ -160,7 +175,7 @@ function start() {
     if (controller.scan > 0) {
       scope.textContent = `SPECTRUM   //   X ${Math.round(((lens.x + 1) * w) / 2)}   Y ${Math.round(((lens.y + 1) * h) / 2)}`
     }
-    fly(reduced ? 0 : elapsed, lens, position)
+    fly(reduced ? 0 : elapsed, lens, reduced ? frame.chapter : position)
     if (!model.hidden && (changed || rotor.vx || rotor.vy)) {
       core(rotor, frame.size, reduced ? 0 : (1 - frame.reveal) * 1.9, controller.model)
     }
@@ -174,7 +189,7 @@ function start() {
     (index) => {
       cancel()
       controller.cancel()
-      pin.getTween(true)?.kill()
+      stopSnap()
       const y = pin.start + ((pin.end - pin.start) * index) / 3
       if (overlay.open || reduce.matches) {
         window.scrollTo(0, y)

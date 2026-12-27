@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { test, expect, vi } from 'vitest'
 
 const stubs = vi.hoisted(() => ({
+  input: vi.fn(),
   tween: vi.fn(),
   ticker: vi.fn(),
   bind: vi.fn(),
@@ -30,7 +31,7 @@ vi.mock('../src/stage', () => ({ makeScene: () => stubs.draw }))
 vi.mock('../src/core', () => ({ createCore: () => stubs.core }))
 vi.mock('../src/director', () => ({ director: stubs.cue }))
 vi.mock('../src/controls', () => ({
-  setupInput: () => vi.fn(),
+  setupInput: () => stubs.input,
   setupAudio: vi.fn(),
   el: (q: string) => document.querySelector(q),
 }))
@@ -77,6 +78,16 @@ test('B01: bootstrap tolerates a missing texture, unlocks and dispatches frame u
   const [chapter, jump] = stubs.bind.mock.calls[0]
   const tick = stubs.ticker.mock.calls[0][0]
   expect(chapter()).toBe(0)
+  const dialog = document.querySelector('dialog') as HTMLDialogElement
+  dialog.open = true
+  stubs.input.mockClear()
+  const paints = stubs.draw.mock.calls.length
+  for (let i = 0; i < 32; i++) tick(0, 16)
+  expect(stubs.input).toHaveBeenCalledTimes(32)
+  expect(stubs.draw).toHaveBeenCalledTimes(paints)
+  dialog.open = false
+  // After completing a native scroll snap GSAP uses 0, not always undefined.
+  stubs.pin.getTween.mockReturnValue(0)
   jump(1)
   stubs.tween.mock.calls.at(-1)?.[1].onComplete()
   for (let i = 0; i < 24; i++) tick(0, 40)
@@ -90,7 +101,10 @@ test('B01: bootstrap tolerates a missing texture, unlocks and dispatches frame u
   expect(stubs.draw).toHaveBeenCalledTimes(count)
   const [, , invalidate, seek, active] = stubs.cue.mock.calls[0]
   expect(active()).toBe(2)
+  const kill = vi.fn()
+  stubs.pin.getTween.mockReturnValue({ kill })
   seek(3)
+  expect(kill).toHaveBeenCalledOnce()
   invalidate()
   tick(0, 16)
   expect(stubs.paintTitle).toHaveBeenLastCalledWith(3)

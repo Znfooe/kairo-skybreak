@@ -69,6 +69,7 @@ export function paintTitle(index: number) {
   el('#role').textContent = c.title
   el('#read span').textContent = c.label
   el('#current').textContent = `0${index + 1}`
+  el('#scroll').setAttribute('aria-label', index === 3 ? '返回首章' : '滚动至下一章')
   el('#scroll span:last-child').textContent = index === 3 ? 'BACK TO TOP' : 'SCROLL TO EXPLORE'
   el('#scroll svg').classList.toggle('up', index === 3)
   el('#auto').hidden = index === 2
