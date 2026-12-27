@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>ASTRA · 星轨档案 | KAIRO</title>
+  <meta name="description" content="穿越云层，跟随试飞员 Astra，寻找失联的天穹城。KAIRO 原创互动飞行档案。"/>
+  <meta name="theme-color" content="#eaf6fb" />
+  <meta property="og:title" content="ASTRA · 星轨档案" />
+  <meta property="og:image" content="/astra.webp" />
+  <link rel="icon" type="image/svg+xml" href="/mark.svg" />
+  <link rel="preload" href="/astra.webp" as="image" fetchpriority="high" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="brand" viewBox="0 0 64 44">
+        <path fill="currentColor" d="M0 4h15l14 18 5-6L25 4h12l3 4 3-4h15L29 41zM43 40l17-22h-9L34 40z"/>
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24">
+        <path d="M3 12h18m-8-8 8 8-8 8"/>
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24">
+        <path d="m5 5 14 14M19 5 5 19"/>
+      </symbol>
+      <symbol id="title-a" viewBox="0 0 137 100">
+        <path fill-rule="evenodd" d="M0 100 61 0h37l39 100h-38l-5-15H47l-9 15zM63 59h23L78 32z"/>
+      </symbol>
+      <symbol id="astra" viewBox="0 0 585 100">
+        <g transform="translate(16 0) skewX(-9) scale(.927 1)">
+          <use href="#title-a" width="137" height="100"/>
+          <g transform="translate(30 0)">
+          <path d="M235 0 219 25h-58l-4 4v6l5 3 44 4 15 12v29l-18 17h-82l-9-25h68l5-4v-6l-5-3-44-4-15-12V17l18-17z"/>
+          <path d="M243 0h102v27h-38v73h-37V27h-44z"/>
+          <path fill-rule="evenodd" d="M351 0h91l18 17v35l-21 15 20 33h-41l-20-33h-11v33h-36zM387 26v17h31l6-5v-7l-6-5z"/>
+          </g>
+          <use href="#title-a" x="494" width="137" height="100"/>
+        </g>
+      </symbol>
+      <symbol id="nexus" viewBox="0 0 585 100">
+        <g transform="translate(17 0) skewX(-9) scale(.968 1)">
+          <path d="M0 100V0h36l40 47V0h34v100H77L34 51v49zm117 0V0h98l6 25h-68v13h58v23h-58v14h63l-6 25zm101 0 44-51-40-49h44l22 28 22-28h43l-43 49 42 51h-45l-21-29-24 29zm140-100h36v68l7 6h28l6-6V0h35v80l-22 20h-68l-22-20zm226 0-15 25h-53l-5 4v6l5 3 44 4 12 12v29l-18 17h-82V75h60l5-4v-6l-5-3-44-4-13-12V17l18-17z"/>
+        </g>
+      </symbol>
+      <symbol id="helix" viewBox="0 0 585 100">
+        <g transform="translate(17 0) skewX(-9) scale(.972 1)">
+          <path d="M0 100V0h38v36h47V0h38v100H85V64H38v36zm132 0V0h110v26h-73v11h66v25h-66v12h73v26zm120 0V0h38v72h70v28zm117 0V0h39v100zm47 0 57-51-49-49h51l27 28 30-28h50l-56 49 51 51h-52l-27-30-32 30z"/>
+        </g>
+      </symbol>
+      <symbol id="orbit" viewBox="0 0 585 100">
+        <g transform="translate(17 0) skewX(-9) scale(.978 1)" fill-rule="evenodd">
+          <path d="M0 19 22 0h94l21 20v61l-21 19H21L0 81ZM39 31v39l6 5h47l6-5V31l-6-5H45z"/>
+          <path d="M145 0h109l22 19v30l-22 19 26 32h-46l-24-31h-25v31h-40zM185 26v17h46l6-4v-8l-6-5z"/>
+          <path d="M286 0h109l17 15v26l-11 8 14 9v24l-20 18H286ZM326 23v15h42l5-4v-7l-5-4zm0 38v16h44l5-4v-8l-5-4zM424 0h39v100h-39zM471 0h109v28h-35v72h-39V28h-35z"/>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+
+  <main id="stage" aria-label="星轨档案">
+    <div id="poster" aria-hidden="true">
+      <img id="pilot" src="/astra.webp" fetchpriority="high" alt="" />
+      <img id="city" src="/nexus.webp" alt="" />
+    </div>
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div id="flecks" aria-hidden="true"></div>
+
+    <button id="beacon" aria-label="跳跃至行星轨道" title="跳跃至行星轨道" hidden></button>
+    <header class="topbar">
+      <button class="brand" id="home" aria-label="KAIRO，返回首章">
+        <svg aria-hidden="true"><use href="#brand"/></svg><span>KAIRO</span>
+      </button>
+      <div class="tools">
+        <button id="scan" aria-label="切换光谱扫描" aria-pressed="false" title="光谱扫描 [S]">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><path d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M2 12h20"/><path class="sensor" d="M8 8h8M8 16h8"/></svg>
+        </button>
+        <button id="sound" aria-pressed="false" aria-label="背景音乐">
+          <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span>SOUND <b>OFF</b></span>
+        </button>
+        <button class="pill menu" id="menu" aria-label="打开菜单" aria-haspopup="dialog">
+          MENU <span class="burger" aria-hidden="true"></span>
+        </button>
+      </div>
+    </header>
+
+    <section class="hero" aria-label="当前章节">
+      <div id="lettering" aria-live="polite" aria-atomic="true">
+        <p class="kicker"><span class="stripes" aria-hidden="true"></span><span id="eyebrow">PILOT &nbsp;/&nbsp; 001</span></p>
+        <h1><span class="sr" id="name">ASTRA</span><svg aria-hidden="true" viewBox="0 0 585 100"><use href="#astra"/></svg></h1>
+        <div class="subtitle"><span lang="ja" id="kana">アストラ</span><span class="rule"></span><span id="role">星轨先锋</span></div>
+      </div>
+      <div id="inspector" hidden>
+        <p class="kicker"><span class="stripes" aria-hidden="true"></span>HELIX &nbsp;/&nbsp; 03</p>
+        <h2 aria-live="polite">结构分解</h2>
+        <div id="parts" role="group" aria-label="选择部件查看特写">
+          <button aria-pressed="true">全景</button>
+          <button aria-pressed="false">外甲</button>
+          <button aria-pressed="false">转环</button>
+          <button aria-pressed="false">内核</button>
+        </div>
+        <p id="explain"></p>
+      </div>
+      <div class="actions">
+        <button id="read" class="pill primary" aria-haspopup="dialog">
+          <span>角色档案</span>
+          <svg class="icon diagonal" aria-hidden="true"><use href="#arrow"/></svg>
+        </button>
+        <button id="auto" class="secondary">
+          <span class="round"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l12 8-12 8z"/></svg></span>
+          自动巡航
+        </button>
+        <button id="explode" class="secondary" aria-expanded="false" aria-controls="inspector" hidden>
+          <span class="round"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></span>
+          <span>拆解核心</span>
+        </button>
+      </div>
+    </section>
+
+    <div id="model" hidden>
+      <button id="drag" aria-label="拖动旋转螺旋核心，也可点击或按方向键旋转" aria-describedby="hint">
+        <canvas id="core" aria-hidden="true"></canvas>
+      </button>
+      <p id="hint"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 8-4 4 4 4m12-8 4 4-4 4M2 12h20"/></svg>拖动旋转</p>
+    </div>
+
+    <div id="cinema" hidden>
+      <button id="stop" class="pill"><span></span>退出巡航</button>
+      <div id="timeline"></div>
+    </div>
+    <footer class="bottom">
+      <button class="scroll" id="scroll">
+        <span class="round"><svg class="icon down" aria-hidden="true"><use href="#arrow"/></svg></span>
+        <span>SCROLL TO EXPLORE</span>
+      </button>
+      <nav aria-label="章节导航">
+        <div class="counter" aria-hidden="true">
+          <b id="current">01</b>
+          <span class="track"><span></span></span>
+          <span>04</span>
+        </div>
+        <button class="round" id="prev" aria-label="上一章"><svg class="icon back" aria-hidden="true"><use href="#arrow"/></svg></button>
+        <button class="round" id="next" aria-label="下一章"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+      </nav>
+    </footer>
+    <div id="telemetry" aria-hidden="true">
+      <span class="crosshair"></span>
+      <span id="scope">SPECTRUM</span>
+    </div>
+  </main>
+
+  <dialog id="overlay" aria-labelledby="page-title">
+    <button class="pill dismiss" id="dismiss" aria-label="关闭"><span>CLOSE</span><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+    <div class="sheet">
+      <h2 id="page-title" class="kicker"><span class="stripes" aria-hidden="true"></span><span></span></h2>
+      <div id="chapters"></div>
+      <article id="archive" hidden>
+        <h3></h3>
+        <p></p>
+        <dl></dl>
+        <button class="pill primary" id="continue"><span></span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+      </article>
+    </div>
+    <div class="art" aria-hidden="true"><img alt="" /></div>
+  </dialog>
+
+  <audio id="track" src="/flight.mp3" loop preload="none"></audio>
+  <div id="loader" role="status">
+    <div class="loadbox">
+      <div class="brand"><svg aria-hidden="true"><use href="#brand"/></svg><span>KAIRO</span></div>
+      <div class="loading-line"><div></div></div>
+      <div class="load-copy"><span>ASTRA &nbsp; / &nbsp; LOADING</span><span id="percent">0%</span></div>
+    </div>
+  </div>
+  <div id="cursor" aria-hidden="true"><i></i></div>
+  <noscript><style>#loader,.tools,.bottom,.primary{display:none} #pilot{inset:0;width:100%;height:100%;object-fit:cover;object-position:65%}</style></noscript>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
