@@ -93,6 +93,7 @@ test('P01: chapter metadata, menu selection, overlay transitions, read-only prog
     expect(el('#name').textContent).toBe(title)
     el('#read').click()
     await Promise.resolve()
+    expect(el('#cut-styles').hidden).toBe(true)
     expect(el('#archive h3').textContent).toBe(title)
     expect(dialog.open).toBe(true)
     el('#records button:nth-child(2)').click()
@@ -108,6 +109,15 @@ test('P01: chapter metadata, menu selection, overlay transitions, read-only prog
   active = 1
   el('#menu').click()
   await Promise.resolve()
+  expect(el('#cut-styles').hidden).toBe(false)
+  expect(document.documentElement.dataset.cutStyle).toBe('director')
+  const styles = Array.from(document.querySelectorAll<HTMLButtonElement>('#cut-styles [data-cut-style]'))
+  expect(styles.map((item) => item.dataset.cutStyle)).toEqual(['director', 'cinema', 'print', 'fade'])
+  styles[1].click()
+  expect(document.documentElement.dataset.cutStyle).toBe('cinema')
+  expect(styles.map((item) => item.ariaPressed)).toEqual(['false', 'true', 'false', 'false'])
+  expect(dialog.open).toBe(true)
+  expect(jump).not.toHaveBeenCalled()
   const item = el('#chapters button:last-child')
   item.focus()
   expect(el('.art img').hidden).toBe(true)
@@ -116,6 +126,8 @@ test('P01: chapter metadata, menu selection, overlay transitions, read-only prog
   expect(jump).toHaveBeenLastCalledWith(3)
   el('#menu').click()
   await Promise.resolve()
+  expect(document.documentElement.dataset.cutStyle).toBe('cinema')
+  localStorage.removeItem('kairo.cutStyle')
   dialog.dispatchEvent(new Event('cancel', { cancelable: true }))
   await Promise.resolve()
   expect(dialog.open).toBe(false)
@@ -133,6 +145,77 @@ test('P01: chapter metadata, menu selection, overlay transitions, read-only prog
   el('#scroll').click()
   expect(jump).not.toHaveBeenCalled()
   expect(document.querySelector('#prev,#next')).toBeNull()
+  for (const canvas of document.querySelectorAll<HTMLCanvasElement>('#paths canvas')) {
+    canvas.getContext = vi.fn(() => null)
+  }
+  el('#routes').click()
+  await Promise.resolve()
+  expect(el('#cut-styles').hidden).toBe(true)
+  el('#paths button').click()
+  await Promise.resolve()
+  expect(jump).toHaveBeenLastCalledWith(5, true)
+  el('#home').click()
+  await Promise.resolve()
+  expect(el('#cut-styles').hidden).toBe(false)
+  el('#dismiss').click()
+  await Promise.resolve()
+  expect(dialog.open).toBe(false)
+})
+
+test('P02: the cut selector restores saved choices; left and right keys wrap without page navigation', async () => {
+  const jump = vi.fn(),
+    dialog = el<HTMLDialogElement>('#overlay')
+  dialog.animate = vi.fn(() => ({ finished: Promise.resolve() }) as unknown as Animation)
+  dialog.showModal = () => {
+    dialog.open = true
+  }
+  localStorage.setItem('kairo.cutStyle', 'print')
+  setupPages(() => 0, jump, media())
+  el('#menu').click()
+  await Promise.resolve()
+  const group = el('#cut-styles')
+  const selected = () => group.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
+  expect(selected()?.dataset.cutStyle).toBe('print')
+  const press = (key: string, altKey = false) =>
+    selected()?.dispatchEvent(new KeyboardEvent('keydown', { key, altKey, bubbles: true, cancelable: true }))
+  expect(press('ArrowRight', true)).toBe(true)
+  expect(press('Escape')).toBe(true)
+  expect(press('ArrowRight')).toBe(false)
+  expect(selected()?.dataset.cutStyle).toBe('fade')
+  expect(document.activeElement).toBe(selected())
+  press('ArrowRight')
+  expect(document.documentElement.dataset.cutStyle).toBe('director')
+  press('ArrowLeft')
+  expect(el('#cut-caption').textContent).toBe('纯淡化')
+  expect(localStorage.getItem('kairo.cutStyle')).toBe('fade')
+  expect(jump).not.toHaveBeenCalled()
+  localStorage.removeItem('kairo.cutStyle')
+})
+
+test('P03: an obsolete cut style falls back to the director selection', () => {
+  localStorage.setItem('kairo.cutStyle', 'invalid')
+  setupPages(() => 0, vi.fn(), media())
+  expect(document.documentElement.dataset.cutStyle).toBe('director')
+  expect(el('button[data-cut-style="director"]').ariaPressed).toBe('true')
+  localStorage.removeItem('kairo.cutStyle')
+})
+
+test('P04: disabled storage keeps the menu and current-session selection usable', () => {
+  const fail = () => {
+    throw new DOMException('Storage disabled', 'SecurityError')
+  }
+  const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(fail)
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(fail)
+  try {
+    setupPages(() => 0, vi.fn(), media())
+    expect(document.documentElement.dataset.cutStyle).toBe('director')
+    el('button[data-cut-style="print"]').click()
+    expect(document.documentElement.dataset.cutStyle).toBe('print')
+    expect(el('button[data-cut-style="print"]').ariaPressed).toBe('true')
+  } finally {
+    read.mockRestore()
+    write.mockRestore()
+  }
 })
 
 test('C01: music state follows actual playback and handles a failed play request', async () => {

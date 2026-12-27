@@ -1,6 +1,7 @@
 import { el } from './controls'
 import { label, story } from './chronicle'
 import { destinations, previewRoutes } from './routes'
+import './cut-styles.css'
 
 const journal = [
   [
@@ -107,6 +108,44 @@ export function wipe(node: HTMLElement, enter: boolean, reduced: boolean) {
   }).finished
 }
 
+function setupCutStyles() {
+  const group = el('#cut-styles')
+  const options = Array.from(group.querySelectorAll<HTMLButtonElement>('button[data-cut-style]'))
+  const key = 'kairo.cutStyle'
+  function select(option: HTMLButtonElement) {
+    document.documentElement.dataset.cutStyle = option.dataset.cutStyle
+    el('#cut-caption').textContent = option.title
+    for (const button of options) button.setAttribute('aria-pressed', String(button === option))
+  }
+  let saved: string | null = null
+  try {
+    saved = localStorage.getItem(key)
+  } catch {
+    // Storage may be disabled. The in-memory selection still works.
+  }
+  select(options.find((option) => option.dataset.cutStyle === saved) ?? options[0])
+  options.forEach((button, i) => {
+    button.onclick = () => {
+      select(button)
+      try {
+        localStorage.setItem(key, button.dataset.cutStyle as string)
+      } catch {
+        // Private browsing and full storage should not interrupt the film.
+      }
+    }
+    button.onkeydown = (event) => {
+      if (event.altKey || event.metaKey || event.ctrlKey) return
+      const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
+      if (!step) return
+      event.preventDefault()
+      const next = options[(i + step + options.length) % options.length]
+      next.focus()
+      next.click()
+    }
+  })
+  return group
+}
+
 export function setupPages(
   current: () => number,
   jump: (index: number, exact?: boolean) => void,
@@ -115,6 +154,7 @@ export function setupPages(
   const dialog = el<HTMLDialogElement>('#overlay')
   const cursor = el('#cursor')
   const list = el('#chapters')
+  const cutStyles = setupCutStyles()
   const artwork = el<HTMLImageElement>('.art img')
   const detail = el('#archive')
   let busy = false
@@ -199,6 +239,7 @@ export function setupPages(
     catalogue.hidden = true
     indexSwitch.textContent = '展开全部 28 个镜头  ＋'
     list.hidden = !menu
+    cutStyles.hidden = !menu
     detail.hidden = menu || paths
     items.forEach((button, n) => {
       if (i === n) button.setAttribute('aria-current', 'page')

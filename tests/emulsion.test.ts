@@ -21,6 +21,7 @@ function renderer(link = true) {
   const surface = {
     createImageData: () => ({ data: pixels }),
     drawImage: vi.fn(),
+    fillText: vi.fn(),
     putImageData: vi.fn(),
     fillRect: vi.fn(),
   }
@@ -42,6 +43,7 @@ test('M01: static texture, live pair, fractional progress, exact endpoints, rest
   expect(ops.drawArrays).toHaveBeenCalledTimes(2)
   expect(ops.texImage2D).toHaveBeenCalledTimes(5)
   expect(ops.uniform4f).toHaveBeenLastCalledWith('timeline', 0.65, 17, 2, 7)
+  expect(ops.uniform4f).toHaveBeenCalledWith('edit', 3, expect.any(Number), expect.any(Number), 0.28)
   expect(paint).toHaveBeenCalledTimes(2)
   expect(out.hidden).toBe(true)
   out.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))
@@ -58,15 +60,30 @@ test('M01: static texture, live pair, fractional progress, exact endpoints, rest
   run(canvas, 0.78, 17, 1, 0, 0, true, paint)
   expect(out.hidden).toBe(true)
   expect(surface.fillRect).toHaveBeenCalledTimes(2)
+  document.documentElement.dataset.cutStyle = 'fade'
+  run(canvas, 0.44, 3, 9, 0, 0, false, paint)
+  expect(out.hidden).toBe(true)
+  expect(surface.fillRect).toHaveBeenCalledTimes(4)
+  delete document.documentElement.dataset.cutStyle
 })
-test('M02: link error takes the textured fallback and a distant destination drives the fibre field', () => {
+test('M02: link error takes the textured fallback and the navigation contact print reflects destination and direction', () => {
   const { canvas, c, out, ops, surface } = renderer(false)
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   mixer(c, out)(canvas, 0.5, 0, 2, 0, 0, false, vi.fn())
   expect(ops.drawArrays).not.toHaveBeenCalled()
   const paint = drift(c)
-  paint(0.42)
-  paint(0.9)
+  paint(0.42, 18)
+  paint(0.9, 18, -1)
+  expect(surface.fillText).toHaveBeenCalledTimes(1)
+  expect(surface.fillText.mock.calls[0][0]).toContain('RIPPLE')
+  document.documentElement.dataset.cutStyle = 'print'
+  paint(0.6, 6)
+  document.documentElement.dataset.cutStyle = 'cinema'
+  paint(0.45, 6)
+  document.documentElement.dataset.cutStyle = 'fade'
+  paint(0.44)
+  delete document.documentElement.dataset.cutStyle
+  expect(surface.fillText).toHaveBeenCalledTimes(2)
   expect(surface.drawImage.mock.calls.length).toBeGreaterThan(15)
   expect(c.width).toBe(810)
 })

@@ -257,7 +257,12 @@ test('E04: planet palette interpolation, readouts, shot stepping and route menu'
   expect(render(3, 1, mouse, false, 50, false)[1]).toBeGreaterThan(0)
   expect(render(3, 1, mouse, true, 50, false)[1]).toBe(2)
   expect(render(2, 1, mouse, true, 50, true)[1]).toBe(0)
-  for (const p of [0.5, 1.5, 2.5]) render(p, 1, mouse, false, 50, false)
+  for (const p of [0.5, 1.5, 2.5]) expect(render(p, 1, mouse, false, 50, false)[2]).toBe(1)
+  document.documentElement.dataset.cutStyle = 'fade'
+  expect(render(3, 1, mouse, false, 50, false)[2]).toBe(0)
+  document.documentElement.dataset.cutStyle = 'print'
+  expect(render(3, 1, mouse, false, 50, false)[2]).toBe(2)
+  delete document.documentElement.dataset.cutStyle
   const dialog = el<HTMLDialogElement>('#overlay')
   dialog.animate = () => ({ finished: Promise.resolve() }) as unknown as Animation
   dialog.showModal = () => {

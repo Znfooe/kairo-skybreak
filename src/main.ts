@@ -278,7 +278,7 @@ function start() {
             const radius = Math.min(1, Math.min(t, 1 - t) * distance * 1.4)
             jumpMask.style.opacity = String(radius)
             paintJump ??= drift(jumpMask)
-            paintJump(t)
+            paintJump(t, index, Math.sign(y - start))
           }
         },
       })

@@ -15,9 +15,7 @@ export function layers(rotor: Rotor, invalidate: () => void) {
   const angles = document.querySelectorAll('#lab .readouts b')
   const cards = Array.from(document.querySelectorAll<HTMLElement>('.bridge > div'))
   let selected = 0,
-    world = 0,
-    last = 0,
-    kick = 0
+    world = 0
   function select(i: number) {
     selected = i
     worlds.forEach((btn, n) => {
@@ -53,11 +51,10 @@ export function layers(rotor: Rotor, invalidate: () => void) {
               : ((i === 1 ? 1 : 4) + ramp(-0.2, 0.2, delta) * 7).toFixed(2)
       }
     })
-    const change = Math.min(1, (Math.abs(p - last) * 650) / Math.max(8, ms))
-    last = p
-    kick = reduced ? 0 : Math.max(change, kick * Math.exp(-ms / 95))
+    const style = document.documentElement.dataset.cutStyle
+    const optics = reduced || style === 'fade' ? 0 : style === 'print' ? 2 : 1
     const next = playing ? 0 : selected
     world = reduced || Math.abs(world - next) < 0.001 ? next : next + (world - next) * Math.exp(-ms / 100)
-    return [p, world, kick, time] as const
+    return [p, world, optics, time] as const
   }
 }

@@ -1,5 +1,12 @@
 import fragment from './emulsion.glsl?raw'
 import { clamp, ramp } from './motion'
+import { cutFor, matte, techniques, type Cut } from './cuts'
+import { label, story } from './chronicle'
+
+const ids = Object.entries(techniques)
+  .map(([method, n]) => `#define CUT_${method.toUpperCase()} ${n}`)
+  .join('\n')
+const shader = fragment.replace('// CUT_IDS', ids)
 
 const vertex = `#version 300 es
 out vec2 uv;
@@ -58,7 +65,7 @@ function gpu(gl: WebGL2RenderingContext) {
   if (!program) return
   for (const [kind, src] of [
     [gl.VERTEX_SHADER, vertex],
-    [gl.FRAGMENT_SHADER, fragment],
+    [gl.FRAGMENT_SHADER, shader],
   ] as const) {
     const unit = gl.createShader(kind)
     if (!unit) return
@@ -75,6 +82,7 @@ function gpu(gl: WebGL2RenderingContext) {
   gl.useProgram(program)
   const loc = (s: string) => gl.getUniformLocation(program, s)
   const clock = loc('timeline'),
+    edit = loc('edit'),
     pointer = loc('eye')
   const frames = ['source', 'target', 'stock'].map((name, i) => {
     const tx = gl.createTexture()
@@ -97,6 +105,7 @@ function gpu(gl: WebGL2RenderingContext) {
     t: number,
     x: number,
     y: number,
+    cue: Cut,
   ) => {
     for (const [i, layer] of [front, back].entries()) {
       gl.activeTexture(gl.TEXTURE0 + i)
@@ -104,6 +113,7 @@ function gpu(gl: WebGL2RenderingContext) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, layer)
     }
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
+    gl.uniform4f(edit, cue.mode, cue.dx, cue.dy, cue.softness)
     gl.uniform4f(clock, f, index, front.width / front.height, t)
     gl.uniform2f(pointer, x, y)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -127,6 +137,8 @@ export function mixer(canvas: HTMLCanvasElement, out: HTMLCanvasElement) {
   mask.width = mask.height = SIDE
   const ink = mask.getContext('2d')
   const dots = ink?.createImageData(SIDE, SIDE)
+  let last: Cut | undefined
+  const field = new Float32Array(SIDE * SIDE)
   function visible(on: boolean) {
     out.hidden = !on
     canvas.style.visibility = on ? 'hidden' : ''
@@ -154,30 +166,36 @@ export function mixer(canvas: HTMLCanvasElement, out: HTMLCanvasElement) {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, w, h)
     draw(ctx)
-    if (blend && !reduced) {
+    const cue = cutFor(index)
+    const simple = reduced || cue.mode === techniques.fade
+    if (blend && !simple) {
       const ratio = Math.min(1, Math.sqrt(1080000 / (w * h)))
       if (out.width !== Math.round(w * ratio) || out.height !== Math.round(h * ratio)) {
         out.width = Math.round(w * ratio)
         out.height = Math.round(h * ratio)
       }
-      blend(canvas, incoming, f, index, t, x, y)
+      blend(canvas, incoming, f, index, t, x, y, cue)
       visible(true)
       return
     }
     visible(false)
-    // Software path: a soft dye front, never a geometric clip. Composite
-    // premultiplied plates so that transparent shots reveal the live GL base.
-    const textured = !reduced && ink && dots?.data
+    // Composite premultiplied plates so transparent regions reveal the live world.
+    // Only re-evaluate the shape on a change of shot or stock.
+    const textured = !simple && ink && dots?.data
     if (textured) {
-      const grain = film()
-      const dir = index % 2 === 0 ? 1 : -1
-      for (let i = 0; i < textured.length; i += 4) {
-        const a = ((i >> 2) & 255) / 255 - 0.5,
-          b = (i >> 10) / 255 - 0.5
-        const flow =
-          (grain[i] / 255 - 0.5) * 0.72 + (grain[i + 1] / 255 - 0.5) * 0.38 + dir * (a * 0.33 + b * 0.25)
-        textured[i + 3] = Math.round(255 * (0.16 * f + 0.84 * ramp(0.16, 0.84, f + flow * f * (1 - f) * 3.4)))
+      if (last !== cue) {
+        last = cue
+        const grain = film()
+        for (let i = 0; i < field.length; i++) {
+          const u = (i & 255) / 255 - 0.5,
+            v = (i >> 8) / 255 - 0.5
+          field[i] = matte(cue, u, v, grain[4 * i] / 255 - 0.5, grain[4 * i + 2] / 255 - 0.5)
+        }
       }
+      const w = cue.softness
+      const edge = (1 + 2 * w) * f - w
+      for (let i = 0; i < field.length; i++)
+        textured[4 * i + 3] = Math.round(255 * ramp(-w, w, edge - field[i]))
       ink.putImageData(dots, 0, 0)
     }
     for (const layer of [c, ctx]) {
@@ -202,39 +220,49 @@ export function mixer(canvas: HTMLCanvasElement, out: HTMLCanvasElement) {
   }
 }
 
-// Fast navigation goes through a river of stretched, silvered fibres rather
-// than flashing through the hidden intermediate frames.
+// A distant jump hides unloaded intermediate plates under a contact print of
+// the destination. The four corners stay opaque while the route is changing.
 export function drift(canvas: HTMLCanvasElement) {
   const c = canvas.getContext('2d')
-  const tile = document.createElement('canvas')
-  tile.width = tile.height = SIDE
-  const brush = tile.getContext('2d')
-  if (!brush || !c) return () => {}
-  const image = brush.createImageData(SIDE, SIDE)
-  const tex = film()
-  for (let i = 0; i < tex.length; i += 4) {
-    const k = tex[i] / 255,
-      hot = k ** 5
-    image.data[i] = 9 + 200 * hot
-    image.data[i + 1] = 18 + 55 * k + 93 * hot
-    image.data[i + 2] = 30 + 84 * k + 87 * hot
-    image.data[i + 3] = 255
-  }
-  brush.putImageData(image, 0, 0)
-  return (p: number) => {
-    if (canvas.width !== 810) {
+  if (!c) return () => {}
+  const strip = document.createElement('canvas')
+  strip.width = 940
+  strip.height = 132
+  const print = strip.getContext('2d')
+  let last = -1
+  return (p: number, index = 0, direction = 1) => {
+    const style = document.documentElement.dataset.cutStyle
+    if (canvas.width !== 810 || canvas.height !== 486) {
       canvas.width = 810
       canvas.height = 486
     }
+    c.fillStyle = '#0b1016'
+    c.fillRect(0, 0, 810, 486)
+    if (style === 'fade' || !print) return
+    if (last !== index) {
+      last = index
+      print.fillStyle = '#e6e5dd'
+      print.fillRect(0, 0, 940, 132)
+      print.fillStyle = '#101419'
+      print.textAlign = 'center'
+      print.textBaseline = 'middle'
+      print.font = '850 88px Saira, sans-serif'
+      print.fillText(`${label(index)}  /  ${story[index][0]}`, 470, 65, canvas.width * 0.79)
+      for (let x = 8; x < 940; x += 33) {
+        print.fillRect(x, 5, 18, 6)
+        print.fillRect(x, 121, 18, 6)
+      }
+    }
+    const slide = (p - 0.5) * direction
     c.save()
     c.translate(405, 243)
-    c.rotate(-0.53 + p * 0.39)
-    c.drawImage(tile, -720, -740, 1440, 1480)
-    c.globalCompositeOperation = 'lighter'
-    for (let n = 1; n < 9; n++) {
-      const f = (p + n / 8) % 1
-      c.globalAlpha = 0.68 * Math.sin(f * Math.PI) ** 2
-      c.drawImage(tile, 0, n * 26, 256, 22, -1620 + f * 1100, (n - 5) * 107 + 91 * Math.cos(f * 4), 2200, 122)
+    if (style !== 'cinema') c.rotate(style === 'print' ? -0.18 : -0.06)
+    for (let i = -3; i <= 3; i++) {
+      const y = i * 140 - slide * 57
+      const x = slide * (i === 0 ? 85 : 540) * (i % 2 ? -1 : 1)
+      c.globalAlpha = i === 0 ? 1 : 0.08
+      c.drawImage(strip, x - 470, y - 66)
+      c.drawImage(strip, x + (x > 0 ? -1410 : 470), y - 66)
     }
     c.restore()
   }

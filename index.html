@@ -212,6 +212,62 @@
     <button class="pill dismiss" id="dismiss" aria-label="关闭"><span>CLOSE</span><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
     <div class="sheet">
       <h2 id="page-title" class="kicker"><span class="stripes" aria-hidden="true"></span><span></span></h2>
+      <fieldset id="cut-styles" aria-labelledby="cut-title" hidden>
+        <div class="cut-heading">
+          <b id="cut-title">转场风格</b>
+          <span id="cut-caption" aria-live="polite"></span>
+        </div>
+        <button type="button" data-cut-style="director" aria-pressed="true" title="按剧情切换">
+          <svg aria-hidden="true" viewBox="0 0 120 44" preserveAspectRatio="xMidYMid slice">
+            <circle cx="25" cy="20" r="14"/>
+            <path fill="#111" d="M0 25l18-4 6 3 25-8v28H0Z"/>
+            <path d="M0 31l23-5L0 33zm0 6 31-8L0 40zM46 0h2L30 44h-2zm39 0h2L69 44h-2z"/>
+            <path d="M44 37V22h6v5h3V13h5v-3h3V1h1v13h3v15h3V19h5L63 44H41z"/>
+            <path fill="#111" d="M55 17h2v9h-2zm5 0h2v3h-2zM47 32h2v6h-2zm13-2h2v6h-2z"/>
+            <path d="M117-2L84 27l12-5-21 17 48-30-17 6L129-2ZM90 16l20-18h-4zm-6 23 36-22v4z"/>
+          </svg>
+          导演剪辑
+        </button>
+        <button type="button" data-cut-style="cinema" aria-pressed="false" title="推拉 · 移焦 · 跟拍">
+          <svg aria-hidden="true" viewBox="0 0 120 44" preserveAspectRatio="xMidYMid slice">
+            <path d="M0 6h120v10l-7-3-9 4-6-2-19 7-5-1-13 4-18-5-4 1-16-7-8 2L0 11Z"/>
+            <path d="M0 19l50 6L0 22zm120-1-48 7 48-4zM0 37l56-11-39 12H0zm103 1L65 26l55 10v2zM54 38l6-12v12z"/>
+            <path stroke="#888" stroke-width="1.2" fill="none" d="M20 12h-7v6m87-6h7v6M20 32h-7v-6m87 6h7v-6"/>
+            <path stroke="#111" fill="none" d="M54 17h12v7H54z"/>
+          </svg>
+          电影运镜
+        </button>
+        <button type="button" data-cut-style="print" aria-pressed="false" title="撕纸 · 网点 · 笔刷">
+          <svg aria-hidden="true" viewBox="0 0 120 44" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <pattern id="cut-dots" width="6" height="6" patternUnits="userSpaceOnUse">
+                <circle cx="1.5" cy="1.5" r="1.25"/><circle cx="4.5" cy="4.5" r="1.25"/>
+              </pattern>
+            </defs>
+            <path fill="url(#cut-dots)" d="M0 0h120v44H0z"/>
+            <path d="M-2 0h55l-8 6 10-1-24 12 17-4-16 9-16 5 16-3L0 37ZM36 44l29-12-6 5 33-19-6 1 34-15v40Z"/>
+            <path fill="#111" d="M-2 42l36-20-8 7 53-20-16 9L121-3 89 16l25-7-55 19 22-10-45 18 7-6-31 15zM1 19L33 6 3 16ZM83 42l42-23-10 8z"/>
+            <path d="M16 34L77 14 9 39zm48-10 45-19-19 10z"/>
+          </svg>
+          漫画印刷
+        </button>
+        <button type="button" data-cut-style="fade" aria-pressed="false" title="纯淡化">
+          <svg aria-hidden="true" viewBox="0 0 120 44" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <linearGradient id="cut-mist">
+                <stop stop-color="#111"/><stop offset="1" stop-color="#fff"/>
+              </linearGradient>
+            </defs>
+            <path fill="url(#cut-mist)" d="M0 0h120v44H0z"/>
+            <g fill="url(#cut-mist)" transform="translate(120 0) scale(-1 1)">
+              <circle cx="46" cy="22" r="15" opacity=".4"/>
+              <circle cx="60" cy="22" r="15" opacity=".7"/>
+              <circle cx="74" cy="22" r="15"/>
+            </g>
+          </svg>
+          柔和叠化
+        </button>
+      </fieldset>
       <div id="chapters"></div>
       <div id="shot-index" hidden></div>
       <section id="paths" hidden aria-label="选择互动航线">

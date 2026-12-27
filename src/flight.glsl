@@ -11,7 +11,7 @@ uniform vec2 focal;
 uniform float dispersion, blend, mist, portrait, clockTime;
 
 uniform vec4 handling; // pointer spin, pitch, impulse, contact
-uniform vec4 edition; // continuous travel, observatory target, shutter speed, elapsed
+uniform vec4 edition; // continuous travel, observatory target, cut treatment, elapsed
 uniform vec4 orbit; // space blend, orbit approach, multispectral sweep, warp
 // PLANET
 
@@ -105,11 +105,7 @@ vec3 singularity(vec2 p, float t, vec3 stars) {
 void main() {
   vec2 scale = vec2(optics.z,1.);
   float travel = edition.x;
-  float burst = edition.z * max(0.,1.-abs(fract(travel)-.5)*2.);
-  float row = floor(uv.y*105.);
-  float torn = plHash(vec2(row,floor(clockTime*17.)));
-  float tear = (torn-.5)*step(.86,torn)*burst;
-  vec2 ray = (uv - focal + vec2(tear*.085,0.)) * scale;
+  vec2 ray = (uv - focal) * scale;
   float radius = length(ray);
   float speed = optics.x * optics.x;
   float angle = optics.y * (1. + smoothstep(.0, .82, radius) * .6);
@@ -129,8 +125,18 @@ void main() {
   vec2 drift = vec2(sin(clockTime*.68),sin(clockTime*.85));
   a += drift*vec2(.0036,.0053)*(.54+depth);
   b += drift*vec2(.0029,.0036);
-  // A slow dolly towards the pilot follows even very short wheel inputs.
-  a += (vec2(.697,.298)-a)*.41*smoothstep(0.,.137,travel)*(1.-smoothstep(.155,.43,travel));
+  // The pilot's pupil lands on the crop used by the incoming RETINA plate.
+  // It stays registered through the overlap rather than exposing two eyes.
+  if (edition.z>.5 && travel<.155){
+    float shot=travel*7.;
+    float k=1.-smoothstep(.075,.925,shot);
+    float zoom=1.+.37*k;
+    vec2 crop=max(vec2(1.),vec2(1.777/scale.x,scale.x/1.777));
+    vec2 anchor=vec2(.5,.46+.04*zoom)+vec2(.057,-.008)*min(1.,scale.x)*k/scale;
+    vec2 eye=vec2(.697,.299)+pointer*vec2(.015,.016);
+    vec2 detail=eye+(uv-anchor)/(crop*(2.98+.72*shot)*zoom);
+    a=mix(a,detail,smoothstep(0.,.48,shot));
+  }
   // Wind ripples the silk and hair tips but leaves the face registered.
   float silk = smoothstep(.68,.82,a.y) * (1. - smoothstep(.19,.54,a.x));
   float hair = smoothstep(.82,1.,a.x) * (1. - smoothstep(.45,.65,a.y));
@@ -190,7 +196,14 @@ void main() {
     vec3 stars = orbitalView(uv + warped * orbit.w * .045, optics.z, pointer+grip*1.35, clockTime+handling.x*10., orbit.y+handling.z*.63, portrait);
     if(edition.y>.001) {
       float iceWorld=smoothstep(.0,1.,edition.y);
-      vec3 blue = stars.bgr * vec3(.48,1.1,1.52) + vec3(.025,.07,.105) * stars.r;
+      if(edition.z>.5 && travel>3. && edition.y<1.){
+        // Ice advances along ridges in the actual surface, not over the HUD.
+        float ridge=abs(plNoise(uv*scale*6.)-.5);
+        float edge=.57*(.5-uv.y)+.18*(.5-uv.x)+.34*ridge;
+        iceWorld=smoothstep(.31,.69,edition.y+edge*4.*edition.y*(1.-edition.y));
+      }
+      float iceLight=dot(stars,vec3(.34,.55,.11));
+      vec3 blue=iceLight*vec3(.53,1.15,1.38)+stars*.1;
       stars=mix(stars,blue,iceWorld);
       if(edition.y>1.) {
         vec2 centre=mix(vec2(.713,.475),vec2(.5,.30),portrait);
@@ -199,7 +212,10 @@ void main() {
         float spin=handling.x*.36;
         d=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*d;
         vec3 hole=singularity(d,clockTime,vec3(.1,.16,.31)*plHash(floor(uv*840.))*step(.996,plHash(floor(uv*840.))));
-        stars=mix(stars,hole,smoothstep(1.,2.,edition.y));
+        float collapse=edition.y-1.;
+        float falloff=1.-smoothstep(.1,2.,length(d));
+        collapse+=step(.5,edition.z)*(falloff-.52)*1.6*collapse*(1.-collapse);
+        stars=mix(stars,hole,smoothstep(0.,1.,collapse));
       }
     }
     rgb=mix(rgb,stars,orbit.x);
@@ -230,12 +246,6 @@ void main() {
     negative = mix(negative,vec3(1.,.235,.035),smoothstep(.3,.72,rgb.r-rgb.b));
     rgb = mix(rgb,negative,1. - smoothstep(sweep-.06,sweep+.06,band));
     rgb += cyan * exp(-105.*abs(band - sweep));
-  }
-  if(burst>.004){
-    float dots = step(.34, length(fract(gl_FragCoord.xy*.21)-.5));
-    float cut = smoothstep(.24,.85,radius);
-    rgb=mix(rgb,vec3(.018,.036,.081),cut*dots*.44*burst);
-    rgb+=vec3(.49,.06,-.09)*tear;
   }
   pixel = vec4(rgb, 1.);
 }

@@ -7,6 +7,7 @@ import { beyond } from './beyond'
 import { drawShip } from './kestrel'
 import { rest, type Grip } from './scrub'
 import { mixer } from './emulsion'
+import { composePlate, cutFor, techniques } from './cuts'
 import { metropolis } from './metropolis'
 
 const acts: Art[] = [escapeArt, metropolis, reactor, beyond]
@@ -115,25 +116,17 @@ export function reel(pics: HTMLImageElement[]) {
     }
     c.setTransform(ratio, 0, 0, ratio, 0, 0)
     c.clearRect(0, 0, w, h)
+    const cue = cutFor(a, reduced ? 'fade' : undefined)
     function draw(layer: CanvasRenderingContext2D, i: number) {
       if (i % 7 === 0) return
       layer.save()
       layer.setTransform(ratio, 0, 0, ratio, 0, 0)
-      const u = reduced ? 0 : pos - i
+      const u = cue.mode === techniques.fade ? 0 : pos - i
       const g = pose(i)
       const turn = Math.sin(g.yaw) * 0.8,
         dip = Math.sin(g.pitch)
       const impulse = g.hit ** 2
-      if (!reduced && Math.abs(u) > 0.001) {
-        // Lock the two camera axes to the same feature while the surfaces exchange depth.
-        const energy = ramp(0.05, 0.92, Math.abs(u))
-        const fx = w * (i === 1 ? 0.62 : 0.5),
-          fy = h * 0.46
-        layer.translate(fx, fy)
-        layer.scale(1 + energy * (u < 0 ? 0.23 : 0.4), 1 + energy * (u < 0 ? 0.23 : 0.4))
-        layer.rotate(energy * (u < 0 ? -0.06 : 0.053) * Math.sin(i * 7))
-        layer.translate(-fx, -fy)
-      }
+      composePlate(layer, cue, transition, i === b, w, h)
       if (i === 5) {
         const boost = boostedAt < 0 ? 0 : ramp(0, 1, t - boostedAt)
         drawShip(layer, w, h, t + Math.max(0, t - boostedAt) * boost * 1.38, u, power, lens.y, pics, boost)
